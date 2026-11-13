@@ -1,0 +1,105 @@
+# PRD — Tugas Besar 2 IF3070: Supervised Learning
+
+> **Status** Draft v1 · **Owner** Riantama Putra (18224061) · **Team** G06 IndomaretLabtekV · **Last updated** 2026-11-13
+>
+> **Source** `docs/Spesifikasi Tugas Besar 2 IF3070 Dasar Inteligensi Artifisial 2026-2027.md` (spec v1.0, 12/11/2026). If this PRD and the spec disagree, the spec wins and this file gets fixed.
+
+## 1. Problem Statement
+
+The course assignment asks each group to design, implement from scratch, experiment with, and analyze supervised learning algorithms on an industry-style case study. There are two tasks, each run as a Kaggle competition:
+
+- **Classification** — <https://www.kaggle.com/competitions/t2-if3070-c-2026-2027/>
+- **Regression** — <https://www.kaggle.com/competitions/t2-if3070-r-2026-2027/>
+
+The spec's story frames them as phishing detection and football match prediction. Its "Deskripsi Dataset" section instead describes lodging booking cancellations, and the cost-sensitive bonus talks about overbooking. The competitions are not open yet, so the real dataset is unknown (see Q-01 in `TODO.md`). Every document in this repository stays dataset-agnostic until the data is released.
+
+The work is graded on mandatory items plus up to 20 bonus points. Five people share it, so the scope, ownership, and rules have to be explicit to avoid duplicated or missing work.
+
+## 2. Goals
+
+| Goal | Metric | Target |
+| --- | --- | --- |
+| Complete every mandatory item | Functional requirements FR-01 to FR-17 verified | 17 of 17 |
+| Complete every bonus item | Bonus points earned | 20 of 20 (the cap) |
+| Rank high on Kaggle | Leaderboard rank, weighted 70% classification and 30% regression | Rank 1–3 (5 points) |
+| Stay reproducible | Rerunning the notebook on a fresh kernel recreates the submitted Kaggle files | Identical files |
+| Submit on time | Release link submitted on Edunex | Internal target Wed 2 Dec 2026, hard deadline Thu 3 Dec 2026 22.22 WIB |
+| Split work fairly | Effort points per member (`TEAM.md`) | Four members equal, Riantama highest |
+
+## 3. Target Users
+
+- **Assistants (graders)** — Run the notebook, read the report, check Kaggle reproducibility, and hold the demo.
+- **Lecturers** — Own the course outcomes the assignment measures.
+- **Team G06 IndomaretLabtekV** — Five students who build and document the work (`TEAM.md`).
+- **Coding agent** — Claude Code, working under `CLAUDE.md`, `WORKFLOW.md`, and `CONSTRAINT.md`.
+
+## 4. User Stories
+
+- As an assistant, I want to rerun the notebook from top to bottom so that I can confirm the Kaggle score is reproducible.
+  - **Acceptance criteria** — On a fresh kernel with the Kaggle data in `data/`, the notebook finishes without errors and writes submission files identical to the ones submitted.
+- As an assistant, I want each from-scratch algorithm compared with its scikit-learn counterpart so that I can judge its correctness.
+  - **Acceptance criteria** — The notebook and the report show both results side by side with suitable metrics and at least one visualization per algorithm.
+- As an assistant, I want a report that explains each implementation and each preprocessing decision so that I can grade the team's understanding.
+  - **Acceptance criteria** — `docs/` holds one PDF with all seven components listed in FR-16.
+- As a team member, I want to own one algorithm package with clear completion criteria so that I can work without waiting on others.
+  - **Acceptance criteria** — Every task in `TODO.md` has one owner, a due date, and completion criteria in `ARCHITECTURE.md`. Model tasks do not depend on the Kaggle dataset.
+- As the Kaggle owner, I want every from-scratch model to follow one interface so that I can swap models in the pipeline without rewriting it.
+  - **Acceptance criteria** — Every model implements the contract in `ARCHITECTURE.md` and passes its sanity tests.
+
+## 5. Functional Requirements
+
+### Data pipeline
+
+- **FR-01** Data cleaning handles missing values, duplicates, and invalid values. Each step has a stated reason.
+- **FR-02** Data transformation covers categorical encoding, normalization or standardization of numeric features, and class-imbalance handling.
+- **FR-03** Feature selection identifies the features relevant to the target.
+- **FR-04** Dimensionality reduction (PCA or similar) is implemented and evaluated. It stays in the final pipeline only if it helps, with the reason recorded.
+- **FR-05** Models are validated with a train-test split or k-fold cross-validation.
+- **FR-06** Preprocessing is fitted on training data only. Training and test data are never combined.
+
+### Models
+
+- **FR-07** Decision Tree Learning from scratch using **C4.5**. It handles numeric features, categorical features, and null values.
+- **FR-08** Logistic Regression from scratch with L1, L2, and Elastic Net regularization. (Chosen over KNN, see `ARCHITECTURE.md` decision A-2.)
+- **FR-09** Naive Bayes from scratch.
+- **FR-10** FR-07 to FR-09 are also built with scikit-learn and compared with the from-scratch versions. The tree comparison uses `DecisionTreeClassifier(criterion='entropy', ccp_alpha=...)`.
+- **FR-11** Linear Regression from scratch for the regression task. Training uses batch or mini-batch gradient descent. It supports L2 and L1 regularization. Numeric features are standardized before training. The bias term is not regularized. The normal equation may be added as a comparator.
+- **FR-12** Linear Regression is compared with scikit-learn `LinearRegression`, `Ridge`, and `Lasso` using at least MAE, RMSE, and R², with visualizations such as predicted versus actual and a residual plot.
+- **FR-13** Every model can be saved to a file and loaded back.
+- **FR-14** At least one Kaggle submission exists for each competition, and the notebook reproduces it.
+
+### Deliverables
+
+- **FR-15** The repository contains `src/` (source code), `docs/` (report PDF), `output/` (run results), and `README.md` (short description, setup and run steps, task division).
+- **FR-16** The report PDF contains a cover, the problem description, the discussion (implementation of each algorithm with source code, cleaning and preprocessing with reasons, comparison with libraries using metrics and visualizations), conclusions and suggestions, the task division, references, and the Generative AI usage form (page 19 of Panduan AI ITB).
+- **FR-17** A GitHub release tagged `vX.Y` exists before the deadline. The repository is public. The member with the smallest NIM (Mishael, 18224005) submits the release link on Edunex.
+
+### Bonus (20 points, all targeted)
+
+| ID | Requirement | Points | Owner |
+| --- | --- | --- | --- |
+| FR-B1 | Kaggle leaderboard rank using only from-scratch KNN, DTL, Logistic Regression, or Naive Bayes, with no ensemble. Leaderboard name equals the group name. | 1–5 | Riantama |
+| FR-B2 | Image of the decision tree branches, with a parameter for the top-N branches shown. | 2 | Mishael |
+| FR-B3 | Video of the log-loss contour lines and the (θ₀, θ₁) trajectory during training. | 2 | Irghi |
+| FR-B4 | Graph image of the relationship between features and the class variable in Naive Bayes. | 2 | Levina |
+| FR-B5 | An optimization algorithm not taught in class, explained and referenced, for up to three algorithms. No reference means no points. | 6 (2 each) | Irghi, Levina, Tiara |
+| FR-B6 | Cost-sensitive classification where a False Positive costs twice a False Negative. A notebook section plus analysis in the report. | 3 | Levina |
+
+The spec also lists "Plis baca lorenya" for 100 obrigado. It carries no points. Everyone reads the lore.
+
+## 6. Non-Functional Requirements
+
+- **Reproducibility** — Every source of randomness takes a fixed seed. A rerun produces the same submission files. Failing this voids the Kaggle bonus and sets the Kaggle Submission score to 0.
+- **From-scratch purity** — From-scratch classes use math libraries only (NumPy and similar). scikit-learn appears only in the comparison code, pending Q-04.
+- **Lecture alignment** — Implementations follow the lecture slides first. Any method adapted from the internet is cited in a code comment and in the report references.
+- **Integrity** — The rules in `CONSTRAINT.md` apply to every member and to the coding agent.
+- **Honest AI disclosure** — Every use of generative AI is recorded and reported in the Generative AI usage form.
+- **Traceability** — Commits follow the semantic commit style so each member's contribution is visible.
+
+## 7. Scope
+
+- **In scope** — FR-01 to FR-17, FR-B1 to FR-B6, the report, the README, and the release.
+- **Out of scope** — KNN (not chosen; it would only matter as an extra Kaggle candidate, see Q-08), SVM (in the references but not required), any ensemble, neural networks, a web or CLI application, and deployment.
+- **Open questions** — Tracked as Q-01 to Q-08 in `TODO.md`. Each one names who asks it on the Teams assignment post.
+- **Changes**
+  - 2026-11-13 — C4.5 chosen for DTL. Logistic Regression chosen over KNN. Riantama owns the data pipeline and both Kaggle competitions. Project documents are written in English.

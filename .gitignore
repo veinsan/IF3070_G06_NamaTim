@@ -1,0 +1,9 @@
+# Local agent skills, not part of the deliverable
+skill/
+
+# Kaggle data is downloaded locally
+data/
+
+__pycache__/
+.ipynb_checkpoints/
+.venv/

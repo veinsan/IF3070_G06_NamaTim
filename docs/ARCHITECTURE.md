@@ -1,0 +1,158 @@
+# ARCHITECTURE — Tugas Besar 2 IF3070
+
+> **Last updated** 2026-11-13 · Scope comes from `PRD.md`. Status lives in `TODO.md`. Rules live in `CONSTRAINT.md`.
+
+Nothing is implemented yet. Everything below is the planned system.
+
+## Technical Stack
+
+| Area | Choice | Notes |
+| --- | --- | --- |
+| Language | Python 3.13 | Version on the owner's machine. Confirm the whole team uses the same minor version. |
+| From-scratch math | NumPy | The only library inside `src/models/`. |
+| Data handling | pandas | Used in the pipeline and notebook, not inside model classes. |
+| Comparison | scikit-learn | Counterpart models only. Use in preprocessing is pending Q-04. |
+| Plots and video | matplotlib | Video through `matplotlib.animation`. Extra tools (graphviz, networkx, ffmpeg) are pending Q-04. |
+| Notebook | Jupyter | Based on the assistants' template (link in the spec). |
+| Tests | pytest | Development only. |
+| Version control | Git and GitHub | `origin` is `github.com/veinsan/IF3070_G06_IndomaretLabtekV`. |
+
+## System Structure
+
+```text
+src/
+  models/
+    base.py                  # shared save() and load()
+    decision_tree.py         # DecisionTreeC45                  (Mishael)
+    logistic_regression.py   # LogisticRegressionScratch        (Irghi)
+    naive_bayes.py           # NaiveBayesScratch                (Levina)
+    linear_regression.py     # LinearRegressionScratch          (Tiara)
+  viz/
+    tree_plot.py             # tree image, top-N                (Mishael)
+    logloss_video.py         # contour and trajectory video     (Irghi)
+    nb_graph.py              # feature-class graph              (Levina)
+    regression_plots.py      # predicted vs actual, residuals   (Tiara)
+  preprocessing.py           # cleaning, encoding, scaling, selection, PCA (Riantama)
+  validation.py              # split, k-fold, metrics           (Riantama)
+  experiments/               # one working notebook per owner, for comparisons
+  notebook.ipynb             # final notebook, assembled by Riantama only
+tests/                       # one test file per model
+output/                      # metrics tables, figures, saved models, submissions
+data/                        # Kaggle files, git-ignored
+docs/                        # project documents and the report PDF
+```
+
+Each owner works in their own files, so branches rarely touch the same file.
+
+### Data flow
+
+```text
+data/train ──► preprocessing.fit(train) ──► transform(train) ──► from-scratch model ─┐
+data/test  ──────────────────────────────► transform(test)  ──► sklearn counterpart ─┤
+                                                                                     ▼
+                                              validation.py metrics ──► output/ ──► notebook ──► report
+one from-scratch model ──► predict(test) ──► output/submissions/*.csv ──► Kaggle
+```
+
+The preprocessing object learns its statistics from training data only and then transforms test data (FR-06).
+
+### Model interface contract
+
+Every from-scratch model follows this contract. Riantama's pipeline depends on these names.
+
+```python
+class <Model>:
+    def fit(self, X: np.ndarray, y: np.ndarray) -> "<Model>": ...
+    def predict(self, X: np.ndarray) -> np.ndarray: ...
+    def predict_proba(self, X: np.ndarray) -> np.ndarray: ...   # classifiers only
+    def save(self, path: str) -> None: ...                      # from base.py
+    @classmethod
+    def load(cls, path: str) -> "<Model>": ...                  # from base.py
+```
+
+- `predict_proba` returns shape `(n_samples, n_classes)` with columns ordered as `self.classes_`.
+- Anything random takes `random_state: int` in the constructor.
+- `DecisionTreeC45` and `NaiveBayesScratch` take `categorical_features: list[int]` (column indexes). `DecisionTreeC45` accepts `NaN` in `X` at fit and predict time.
+- `LogisticRegressionScratch` and `LinearRegressionScratch` receive numeric, imputed, standardized arrays. Both take `penalty` (`None`, `"l1"`, `"l2"`, and for logistic regression `"elasticnet"`), `alpha`, and `batch_size`. Logistic regression also takes `l1_ratio`.
+- `LogisticRegressionScratch` stores the parameter history per iteration in `history_` for the video.
+- Bonus entry points: `plot_tree(model, top_n: int, path: str)`, `make_loss_video(model, X, y, path: str)`, `plot_nb_graph(model, feature_names: list[str], path: str)`.
+- Binary classification is assumed. If the released target has more than two classes, logistic regression needs a multiclass scheme. Decide when the data is out (Q-01).
+
+## Decisions
+
+| ID | Decision | Alternatives considered | Reason |
+| --- | --- | --- | --- |
+| A-1 | DTL uses C4.5 | CART: mirrors scikit-learn but its null handling must be designed from nothing. ID3: categorical only, so it needs extensions anyway. | C4.5 matches the lecture videos on continuous attributes, missing values, gain ratio, and overfitting. The spec asks to follow the lectures first. |
+| A-2 | Logistic Regression instead of KNN | KNN: simpler, but it has no bonus item. | The 2-point video bonus exists only for Logistic Regression, and the goal is 20 of 20. |
+| A-3 | Riantama owns the data pipeline and both Kaggle competitions | Kaggle only, with the pipeline split among four members. | Pipeline quality drives the Kaggle score, and this keeps the other four packages equal. |
+| A-4 | One person assembles the final notebook | Everyone edits one notebook. | `.ipynb` files merge badly. Owners hand over importable code and a working notebook in `src/experiments/`. |
+| A-5 | `main`, `dev`, and feature branches | Trunk only. | Five people work in parallel, and `main` must stay releasable. Details in `WORKFLOW.md`. |
+
+## Implementation Plan
+
+Effort points are relative estimates used to balance the work (`TEAM.md`). Dates are proposals and can move with team agreement.
+
+| Milestone | Target date | Meaning |
+| --- | --- | --- |
+| M0 | Sun 15 Nov 2026 | Documents agreed, repository scaffolded |
+| M1 | Sun 22 Nov 2026 | Core from-scratch models pass their sanity tests |
+| M2 | Fri 27 Nov 2026 | scikit-learn comparisons and algorithm bonuses done |
+| M3 | Mon 30 Nov 2026 | Kaggle final, cost-sensitive section, notebook assembled |
+| M4 | Wed 2 Dec 2026 | Report, README, release (one day of buffer) |
+
+Model tasks use toy data and `sklearn.datasets` for their tests, so they do not wait for the Kaggle data. Only the D and K tasks are blocked by the dataset release.
+
+| ID | Step | Owner | Pts | Due | Depends on | Completion criteria |
+| --- | --- | --- | --- | --- | --- | --- |
+| S-01 | Scaffold `src/`, `tests/`, `output/`, `requirements.txt`, and `src/models/base.py` | Riantama | 2 | M0 | — | A save-then-load round trip of a dummy model passes in `pytest`. A clean environment installs from `requirements.txt`. |
+| D-01 | Load both datasets and write the data understanding (EDA) | Riantama | 3 | M1 | Data release | The notebook section lists feature types, missing rates, target distribution, and the findings that drive later steps. |
+| D-02 | Cleaning: missing values, duplicates, invalid values | Riantama | 3 | M1 | D-01 | No missing values remain in the arrays sent to logistic and linear regression. Each step states its reason. |
+| D-03 | Transformation: encoding, scaling, imbalance handling | Riantama | 4 | M2 | D-02 | Statistics come from training data only. A test row with an unseen category transforms without error. |
+| D-04 | Feature selection | Riantama | 2 | M2 | D-03 | The selected features and the selection evidence are recorded. Validation score with and without selection is reported. |
+| D-05 | Dimensionality reduction (PCA) | Riantama | 2 | M2 | D-03 | Validation score with and without PCA is reported, and the keep or drop decision is written down. |
+| D-06 | Validation harness: split, k-fold, classification and regression metrics | Riantama | 3 | M1 | S-01 | The same seed gives the same folds. Metrics match the scikit-learn metric functions on a toy example. |
+| T-01 | C4.5 core: entropy, gain ratio, categorical splits, numeric threshold splits | Mishael | 6 | M1 | S-01 | On a toy set with numeric and categorical features, held-out accuracy is within 5 points of `DecisionTreeClassifier(criterion='entropy')`. |
+| T-02 | Null handling at fit and predict time | Mishael | 3 | M1 | T-01 | Fit and predict run on data with `NaN` in numeric and categorical columns, with no prior imputation. |
+| T-03 | Overfitting control: depth and sample limits, plus pruning as taught in the lectures | Mishael | 3 | M2 | T-01 | A pruned tree has fewer nodes than the unpruned tree and its validation accuracy does not drop. |
+| T-04 | Save and load, scikit-learn comparison with metrics and plots | Mishael | 3 | M2 | T-02, D-06 | A loaded model predicts the same as before saving. The comparison table and figure are in `output/`. |
+| T-05 | Bonus: tree image with a `top_n` parameter | Mishael | 3 | M2 | T-01 | Two different `top_n` values produce two different images, each showing that number of branches. |
+| L-01 | Logistic regression core: sigmoid, log-loss, gradient training | Irghi | 4 | M1 | S-01 | On a toy set, accuracy is within 2 points of scikit-learn `LogisticRegression` and the loss decreases over iterations. |
+| L-02 | L1, L2, and Elastic Net, bias excluded | Irghi | 3 | M1 | L-01 | A larger `alpha` shrinks the weight norm. L1 drives some weights to zero. The bias is unaffected by the penalty term. |
+| L-03 | Save and load, scikit-learn comparison per penalty | Irghi | 3 | M2 | L-02, D-06 | A loaded model predicts the same as before saving. The comparison table and figure are in `output/`. |
+| L-04 | Bonus: video of log-loss contours and the (θ₀, θ₁) trajectory | Irghi | 4 | M2 | L-01 | A playable video file in `output/` shows contour lines and the path moving toward the minimum. |
+| L-05 | Bonus: optimization algorithm not taught in class, with reference | Irghi | 3 | M2 | L-01, Q-02 | The optimizer reaches a loss no worse than plain gradient descent on the same data. Its source is cited in the code and the report. |
+| B-01 | Naive Bayes core: Gaussian for numeric, smoothed counts for categorical, log-space | Levina | 4 | M1 | S-01 | On numeric toy data, predictions agree with `GaussianNB` on at least 99% of rows. A category unseen in training does not give a zero probability or an error. |
+| B-02 | Save and load, scikit-learn comparison | Levina | 3 | M2 | B-01, D-06 | A loaded model predicts the same as before saving. The comparison table and figure are in `output/`. |
+| B-03 | Bonus: graph image of features and the class variable | Levina | 2 | M2 | B-01 | An image in `output/` shows the class node linked to every feature node, labeled with real feature names. |
+| B-04 | Bonus: optimization algorithm for Naive Bayes, with reference | Levina | 3 | M2 | B-01, Q-02 | Validation score is no worse than the baseline. The source is cited in the code and the report. |
+| C-01 | Bonus: cost-sensitive classification, False Positive costs twice False Negative | Levina | 5 | M3 | B-01, D-06 | The notebook section reports total cost before and after the change (threshold or cost matrix) and explains the difference. |
+| G-01 | Linear regression core: batch and mini-batch gradient descent | Tiara | 4 | M1 | S-01 | On standardized toy data, R² is within 0.01 of scikit-learn `LinearRegression` and the loss decreases over iterations. |
+| G-02 | L2 and L1, bias excluded | Tiara | 3 | M1 | G-01 | A larger `alpha` shrinks the weight norm. L1 drives some weights to zero. The bias is unaffected by the penalty term. |
+| G-03 | Normal equation comparator | Tiara | 1 | M1 | G-01 | Coefficients match gradient descent within 0.01 on standardized toy data. |
+| G-04 | Save and load, comparison with `LinearRegression`, `Ridge`, `Lasso`, plots | Tiara | 4 | M2 | G-02, D-06 | MAE, RMSE, and R² for all six models are in one table. Predicted-versus-actual and residual plots are in `output/`. |
+| G-05 | Bonus: optimization algorithm not taught in class, with reference | Tiara | 3 | M2 | G-01, Q-02 | The optimizer reaches a loss no worse than plain gradient descent on the same data. Its source is cited in the code and the report. |
+| K-01 | Kaggle classification: model choice and tuning with from-scratch models | Riantama | 5 | M3 | D-03 to D-06, T-03, L-02, B-01 | The chosen single model and its local validation score are recorded. Every rule in `CONSTRAINT.md` holds. |
+| K-02 | Kaggle regression: tuning | Riantama | 3 | M3 | D-03 to D-06, G-02, Q-03 | The chosen single model and its local validation score are recorded. |
+| K-03 | Submissions and reproducibility check | Riantama | 2 | M3 | K-01, K-02 | A fresh-kernel rerun writes files identical to the submitted ones. The leaderboard name equals the group name. |
+| N-01 | Assemble the final notebook from the template | Riantama | 3 | M3 | T-04, T-05, L-03 to L-05, B-02 to B-04, C-01, G-04, G-05, K-03 | "Restart and run all" finishes without errors, and every FR in `PRD.md` has a visible section. |
+| X-04 | Curate `output/`: metrics tables, figures, saved models, submissions | Tiara | 2 | M3 | N-01 | Every figure used in the report exists in `output/` under the naming rule in `DESIGN.md`. |
+| R-01 | Report: problem description, cleaning and preprocessing, Kaggle | Riantama | 2 | M4 | D-05, K-03 | Sections are in the shared report draft. |
+| R-02 | Report: DTL section | Mishael | 2 | M4 | T-05 | Covers class and function descriptions with source code, plus comparison analysis and figures. |
+| R-03 | Report: Logistic Regression section | Irghi | 2 | M4 | L-05 | Same coverage as R-02. |
+| R-04 | Report: Naive Bayes and cost-sensitive sections | Levina | 2 | M4 | B-04, C-01 | Same coverage as R-02, plus the cost analysis. |
+| R-05 | Report: Linear Regression section | Tiara | 2 | M4 | G-05 | Same coverage as R-02. |
+| R-06 | Report assembly: cover, conclusions and suggestions, references, PDF export | Levina | 2 | M4 | R-01 to R-05, X-02 | One PDF in `docs/` contains all seven components from FR-16. |
+| X-02 | Collect the Generative AI usage form and the task division section | Irghi | 2 | M4 | — | Every member's entries are in the form. The task division matches `TEAM.md`. |
+| X-03 | `README.md`: description, setup, run steps, task division | Tiara | 2 | M4 | N-01 | A teammate follows the README on a clean environment and runs the notebook. |
+| X-01 | Release: repository public, tag, Edunex submission | Mishael | 1 | M4 | R-06, X-03 | The release link opens in a logged-out browser and is submitted on Edunex. Tag number pending Q-05. |
+
+## Review Focus
+
+These failure modes are likely and easy to miss. Each one belongs to the task named.
+
+1. **Unseen category in test data** — Encoders, Naive Bayes, and the tree must not crash or return zero probability (D-03, B-01, T-01).
+2. **Nulls at prediction time** — The tree must predict rows with missing values (T-02).
+3. **Zero-variance feature** — Standardization must not divide by zero (D-03).
+4. **Numeric underflow** — Naive Bayes multiplies many small probabilities, so it works in log-space. Logistic regression clips before `log` (B-01, L-01).
+5. **Unseeded randomness** — Shuffles, splits, and weight initialization take a seed, or the Kaggle result is not reproducible (D-06, L-01, G-01, K-03).
+6. **Leakage** — Any statistic computed from test data, or from validation folds during cross-validation, inflates local scores (D-03, D-06).

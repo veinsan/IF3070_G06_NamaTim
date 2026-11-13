@@ -1,0 +1,99 @@
+# Project Tasks — Tugas Besar 2 IF3070
+
+> **Last updated** 2026-11-13 · Hard deadline **Thu 3 Dec 2026 22.22 WIB** · Internal target **Wed 2 Dec 2026**
+
+Task IDs, dependencies, and completion criteria come from `ARCHITECTURE.md`. Status is one of **Pending**, **In progress**, **Blocked**, or **Done**. Mark a task **Done** only after its completion criteria have been checked, and write what was checked in the last column.
+
+## Progress
+
+Update this table whenever a task changes to **Done**.
+
+| Owner | Points done | Points total |
+| --- | --- | --- |
+| Riantama | 0 | 34 |
+| Mishael | 0 | 21 |
+| Irghi | 0 | 21 |
+| Levina | 0 | 21 |
+| Tiara | 0 | 21 |
+
+## M0 — Setup (Sun 15 Nov 2026)
+
+| ID | Task | Owner | Pts | Status | Next step or verification |
+| --- | --- | --- | --- | --- | --- |
+| S-00 | Project documents | Riantama | — | Done | Files exist in `docs/` and `CLAUDE.md`. Team review still pending. |
+| S-01 | Scaffold folders, `requirements.txt`, `src/models/base.py` | Riantama | 2 | Pending | Create on `chore/project-setup` after the first commit. |
+
+## M1 — Core models (Sun 22 Nov 2026)
+
+| ID | Task | Owner | Pts | Status | Next step or verification |
+| --- | --- | --- | --- | --- | --- |
+| D-06 | Validation harness and metrics | Riantama | 3 | Pending | Does not need the Kaggle data. Start after S-01. |
+| D-01 | Load data and EDA | Riantama | 3 | Blocked | Kaggle competitions are not open yet. |
+| D-02 | Cleaning | Riantama | 3 | Blocked | Waits for D-01. |
+| T-01 | C4.5 core | Mishael | 6 | Pending | Start after S-01. |
+| T-02 | Null handling in the tree | Mishael | 3 | Pending | After T-01. |
+| L-01 | Logistic regression core | Irghi | 4 | Pending | Start after S-01. |
+| L-02 | L1, L2, Elastic Net | Irghi | 3 | Pending | After L-01. |
+| B-01 | Naive Bayes core | Levina | 4 | Pending | Start after S-01. |
+| G-01 | Linear regression core | Tiara | 4 | Pending | Start after S-01. |
+| G-02 | L2 and L1 | Tiara | 3 | Pending | After G-01. |
+| G-03 | Normal equation comparator | Tiara | 1 | Pending | After G-01. |
+
+## M2 — Comparisons and algorithm bonuses (Fri 27 Nov 2026)
+
+| ID | Task | Owner | Pts | Status | Next step or verification |
+| --- | --- | --- | --- | --- | --- |
+| D-03 | Encoding, scaling, imbalance | Riantama | 4 | Blocked | Waits for D-02. Library use depends on Q-04. |
+| D-04 | Feature selection | Riantama | 2 | Blocked | Waits for D-03. |
+| D-05 | PCA | Riantama | 2 | Blocked | Waits for D-03. |
+| T-03 | Tree overfitting control | Mishael | 3 | Pending | Pruning method follows the lecture transcripts. |
+| T-04 | Tree save/load and scikit-learn comparison | Mishael | 3 | Pending | Needs D-06. |
+| T-05 | Bonus: tree image with `top_n` | Mishael | 3 | Pending | Rendering tool depends on Q-04. |
+| L-03 | Logistic regression save/load and comparison | Irghi | 3 | Pending | Needs D-06. |
+| L-04 | Bonus: contour and trajectory video | Irghi | 4 | Pending | Video tool depends on Q-04. |
+| L-05 | Bonus: optimizer for logistic regression | Irghi | 3 | Pending | Pick the algorithm after Q-02. Find the reference first. |
+| B-02 | Naive Bayes save/load and comparison | Levina | 3 | Pending | Needs D-06. |
+| B-03 | Bonus: Naive Bayes graph | Levina | 2 | Pending | Rendering tool depends on Q-04. |
+| B-04 | Bonus: optimizer for Naive Bayes | Levina | 3 | Pending | Depends on Q-02. May move to another algorithm. |
+| G-04 | Linear regression save/load, comparison, plots | Tiara | 4 | Pending | Needs D-06. |
+| G-05 | Bonus: optimizer for linear regression | Tiara | 3 | Pending | Pick the algorithm after Q-02. Find the reference first. |
+
+## M3 — Kaggle and integration (Mon 30 Nov 2026)
+
+| ID | Task | Owner | Pts | Status | Next step or verification |
+| --- | --- | --- | --- | --- | --- |
+| K-01 | Kaggle classification | Riantama | 5 | Blocked | Waits for the data and the classifiers. |
+| K-02 | Kaggle regression | Riantama | 3 | Blocked | Waits for the data, G-02, and Q-03. |
+| K-03 | Submissions and reproducibility check | Riantama | 2 | Blocked | Waits for K-01 and K-02. |
+| C-01 | Bonus: cost-sensitive classification | Levina | 5 | Pending | Positive class depends on the dataset (Q-01). |
+| N-01 | Assemble the final notebook | Riantama | 3 | Pending | Download the template from the spec link first. |
+| X-04 | Curate `output/` | Tiara | 2 | Pending | After N-01. |
+
+## M4 — Report and release (Wed 2 Dec 2026)
+
+| ID | Task | Owner | Pts | Status | Next step or verification |
+| --- | --- | --- | --- | --- | --- |
+| R-01 | Report: problem, preprocessing, Kaggle | Riantama | 2 | Pending | — |
+| R-02 | Report: DTL | Mishael | 2 | Pending | — |
+| R-03 | Report: Logistic Regression | Irghi | 2 | Pending | — |
+| R-04 | Report: Naive Bayes and cost-sensitive | Levina | 2 | Pending | — |
+| R-05 | Report: Linear Regression | Tiara | 2 | Pending | — |
+| R-06 | Report assembly and PDF export | Levina | 2 | Pending | Needs R-01 to R-05 and X-02. |
+| X-02 | Generative AI form and task division section | Irghi | 2 | Pending | Ask every member to log AI use from day one. |
+| X-03 | `README.md` | Tiara | 2 | Pending | After N-01. |
+| X-01 | Release and Edunex submission | Mishael | 1 | Pending | Tag number depends on Q-05. |
+
+## Open Questions
+
+Ask these as comments on the assignment post in Teams. The assistants do not answer private questions. Record the answer here and update the affected document.
+
+| ID | Question | Why it matters | Asked by | Status |
+| --- | --- | --- | --- | --- |
+| Q-01 | What is the real dataset? The story says phishing and football, the dataset section says lodging cancellations. | Sets the target type, the positive class for C-01, and whether classification is binary. | Riantama | Open until Kaggle opens |
+| Q-02 | Which algorithms count for the optimization bonus? The spec says "poin 2–4" in one place and "poin 2–5" in another. Does it apply to Naive Bayes, and what counts as "not taught in class"? | Decides L-05, B-04, and G-05, worth 6 points. | Irghi | Open |
+| Q-03 | Which models are allowed for the regression Kaggle bonus? The allowed list names only classifiers. | Decides K-02. Current assumption: from-scratch Linear Regression. | Riantama | Open |
+| Q-04 | Which libraries are allowed outside the from-scratch classes: scikit-learn for preprocessing and PCA, imbalanced-learn, graphviz, networkx, ffmpeg, pandas? | Decides D-03 to D-05 and the three visual bonuses. | Riantama | Open |
+| Q-05 | Is the release tag `v1.0` or `v2.0`? "X is the milestone number." | Decides X-01. | Mishael | Open |
+| Q-06 | Does "model must be saved and loaded" apply to every model or only Linear Regression? | Current assumption: every model. | Tiara | Open |
+| Q-07 | Is one final notebook expected, or one per task? | Check the template first. Decides N-01. | Riantama | Open |
+| Q-08 | May a group implement both Logistic Regression and KNN and use KNN on Kaggle? | Only matters if KNN becomes an extra Kaggle candidate. Out of scope for now. | Riantama | Open |

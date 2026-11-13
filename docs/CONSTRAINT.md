@@ -1,0 +1,68 @@
+# CONSTRAINT — Rules That Cannot Be Broken
+
+> **Last updated** 2026-11-13 · Applies to every team member and to the coding agent.
+
+Breaking a rule in sections 1 to 4 can void the Kaggle bonus, zero the Kaggle Submission score, or fail the whole group (grade E for plagiarism). When a rule here and a clever idea disagree, the rule wins. When a rule here and the spec disagree, the spec wins and this file gets fixed.
+
+## 1. Competition Integrity
+
+These apply to both Kaggle competitions and to every model that produces a submission.
+
+| Prohibited | What it means here |
+| --- | --- |
+| **Leaderboard probing** | No submission crafted to learn test labels, the public/private split, or the metric's behavior. No tuning against the leaderboard score. Model and hyperparameter choices come from local validation only. |
+| **Pseudo-labeling** | No training on test rows labeled by a model's own predictions. |
+| **Semi-supervised learning** | No use of test features during training in any form, including clustering, self-training, or fitting preprocessing statistics on test data. |
+| **Blending** | No combining of predictions from several models, including weighted averages and rank averages. |
+| **Ensembling** | No voting, bagging, boosting, stacking, random forests, or averaging across seeds or folds. |
+
+What is required instead:
+
+- Each submission comes from **one** model, trained once, from this list for classification: from-scratch Decision Tree, Logistic Regression, or Naive Bayes. (KNN is allowed by the spec but is not built in this project.) The regression model is from-scratch Linear Regression, pending Q-03.
+- Cross-validation is used to choose settings. The final model is then retrained once on the training data.
+- The Kaggle leaderboard name equals the group name.
+- No external data and no hand-labeling of test rows.
+
+## 2. Implementation Rules
+
+- **From scratch means from scratch.** Classes in `src/models/` use math libraries only (NumPy and similar). No scikit-learn, no SciPy optimizers, and no other machine learning library inside them.
+- **scikit-learn is the comparator.** It is used for the counterpart models required by the spec. Its use anywhere else waits for the answer to Q-04.
+- **Build what the spec asks.** Do not replace a required algorithm with a different one, and do not skip a required part:
+  - Decision tree: C4.5, handling numeric features, categorical features, and null values.
+  - Logistic Regression: L1, L2, and Elastic Net.
+  - Naive Bayes.
+  - Linear Regression: batch or mini-batch gradient descent, L2 and L1, standardized numeric features, bias not regularized. The normal equation is only a comparator.
+  - scikit-learn tree comparison: `DecisionTreeClassifier(criterion='entropy', ccp_alpha=...)`.
+  - Regression comparison: `LinearRegression`, `Ridge`, and `Lasso`, with at least MAE, RMSE, and R².
+  - Every model can be saved and loaded.
+- **Follow the lectures first.** A method taken or adapted from the internet is cited in a code comment and in the report references. An optimization bonus without a reference earns nothing.
+
+## 3. Data Handling
+
+- Training data and test data are never concatenated or merged.
+- Every preprocessing step learns its statistics from training data only, then transforms the test data.
+- During cross-validation, preprocessing is fitted inside each training fold.
+- Kaggle data stays in `data/`, which is git-ignored.
+
+## 4. Reproducibility
+
+- Every source of randomness takes a fixed seed.
+- The final notebook, run on a fresh kernel, writes the same submission files that were uploaded to Kaggle.
+- Before a submission counts as final, K-03 in `ARCHITECTURE.md` has been checked.
+
+## 5. Academic Integrity
+
+- No plagiarism. No code or report content is requested from, or given to, another group.
+- "The LLM wrote it" is not an accepted excuse under the spec. Whoever owns a task understands and can explain every line in it at the demo.
+- Every use of generative AI is logged by the member who used it and reported honestly in the Generative AI usage form (page 19 of Panduan AI ITB). This includes the use of Claude Code to prepare these documents.
+- Questions to the assistants go on the Teams assignment post.
+
+## 6. Pending Confirmations
+
+Until the assistants answer, take the strict reading.
+
+| Question | Strict reading used for now |
+| --- | --- |
+| Q-03 Regression models for the Kaggle bonus | From-scratch Linear Regression only |
+| Q-04 Libraries outside the from-scratch classes | pandas, NumPy, and matplotlib only. Ask before adding anything else. |
+| Q-08 KNN alongside Logistic Regression | Not built |
