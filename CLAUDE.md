@@ -93,7 +93,3 @@ The user stages, commits, and pushes. After finishing a change, summarize it and
 4. `git push origin <branch>`
 
 Branch names and commit types are in `docs/WORKFLOW.md`.
-
-## Generative AI Disclosure
-
-The spec requires an honest Generative AI usage form. After writing or changing code or report text, tell the user what to log for it.

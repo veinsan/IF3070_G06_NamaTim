@@ -9,7 +9,6 @@
 - **Verify completion.** Check the task's completion criteria in `ARCHITECTURE.md`. Run `pytest` for model changes and "Restart and run all" for notebook changes. Record what was checked in `TODO.md` and say plainly which checks are still pending.
 - **Hand off Git commands.** The user stages, commits, and pushes. After a change, summarize it and give `git add -- <changed-files>`, `git diff --cached`, `git commit -m "<message>"`, and `git push origin <branch>`.
 - **Keep the documents current.** When a decision changes, update the document that owns it (`PRD.md` for scope, `ARCHITECTURE.md` for the plan, `TEAM.md` for ownership) and the affected rows in `TODO.md`.
-- **Log AI use.** Tell the user what to record for the Generative AI usage form when the agent wrote or changed code or report text.
 
 ## Team Flow
 

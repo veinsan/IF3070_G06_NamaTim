@@ -57,7 +57,6 @@ What is required instead:
 
 - No plagiarism. No code or report content is requested from, or given to, another group.
 - "The LLM wrote it" is not an accepted excuse under the spec. Whoever owns a task understands and can explain every line in it at the demo.
-- Every use of generative AI is logged by the member who used it and reported honestly in the Generative AI usage form (page 19 of Panduan AI ITB). This includes the use of Claude Code to prepare these documents.
 - Questions to the assistants go on the Teams assignment post.
 
 ## 6. Pending Confirmations
