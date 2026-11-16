@@ -13,6 +13,7 @@ A group assignment for IF3070 Dasar Inteligensi Artifisial: supervised learning 
 | `docs/TEAM.md` | Who owns what |
 | `docs/WORKFLOW.md` | When to proceed, when to ask, branches, definition of done |
 | `docs/DESIGN.md` | Figure and output conventions |
+| `docs/KAGGLE.md` | Both Kaggle competitions: metric, submission format, rules, data dictionary, data findings |
 | `docs/Spesifikasi Tugas Besar 2 ... .md` | The official spec. It wins over every other document. |
 
 ## Tech Stack
@@ -37,7 +38,7 @@ src/experiments/   # one working notebook per owner
 src/notebook.ipynb # final notebook, assembled by Riantama only
 tests/             # one test file per model
 output/            # run results
-data/              # Kaggle files, git-ignored
+data/              # Kaggle files, git-ignored (t2-if3070-c-2026-2027/, t2-if3070-r-2026-2027/)
 docs/              # project documents and the report PDF
 skill/             # local agent skills, git-ignored
 ```

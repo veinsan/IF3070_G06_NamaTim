@@ -1,6 +1,6 @@
 # ARCHITECTURE — Tugas Besar 2 IF3070
 
-> **Last updated** 2026-11-13 · Scope comes from `PRD.md`. Status lives in `TODO.md`. Rules live in `CONSTRAINT.md`.
+> **Last updated** 2026-11-16 · Scope comes from `PRD.md`. Status lives in `TODO.md`. Rules live in `CONSTRAINT.md`.
 
 Nothing is implemented yet. Everything below is the planned system.
 
@@ -39,6 +39,8 @@ src/
 tests/                       # one test file per model
 output/                      # metrics tables, figures, saved models, submissions
 data/                        # Kaggle files, git-ignored
+  t2-if3070-c-2026-2027/     # classification: train.csv, test.csv, sample_submission.csv
+  t2-if3070-r-2026-2027/     # regression: same three files
 docs/                        # project documents and the report PDF
 ```
 
@@ -76,7 +78,8 @@ class <Model>:
 - `LogisticRegressionScratch` and `LinearRegressionScratch` receive numeric, imputed, standardized arrays. Both take `penalty` (`None`, `"l1"`, `"l2"`, and for logistic regression `"elasticnet"`), `alpha`, and `batch_size`. Logistic regression also takes `l1_ratio`.
 - `LogisticRegressionScratch` stores the parameter history per iteration in `history_` for the video.
 - Bonus entry points: `plot_tree(model, top_n: int, path: str)`, `make_loss_video(model, X, y, path: str)`, `plot_nb_graph(model, feature_names: list[str], path: str)`.
-- Binary classification is assumed. If the released target has more than two classes, logistic regression needs a multiclass scheme. Decide when the data is out (Q-01).
+- Classification is binary (Q-01 answered, `KAGGLE.md`). `classes_` is `[0, 1]`, so `predict_proba(X)[:, 1]` is the phishing probability that goes into the submission. No multiclass scheme is needed.
+- The classification data is all numeric, so `categorical_features` is empty there. The regression data has three categorical columns (`posisi_utama`, `kaki_dominan`, `tipe_badan`), which the pipeline one-hot encodes before Linear Regression.
 
 ## Decisions
 
@@ -100,12 +103,12 @@ Effort points are relative estimates used to balance the work (`TEAM.md`). Dates
 | M3 | Mon 30 Nov 2026 | Kaggle final, cost-sensitive section, notebook assembled |
 | M4 | Wed 2 Dec 2026 | Report, README, release (one day of buffer) |
 
-Model tasks use toy data and `sklearn.datasets` for their tests, so they do not wait for the Kaggle data. Only the D and K tasks are blocked by the dataset release.
+Model tasks use toy data and `sklearn.datasets` for their tests, so they do not depend on the Kaggle data. The Kaggle data was released on 2026-11-16, so the D and K tasks are no longer blocked by it.
 
 | ID | Step | Owner | Pts | Due | Depends on | Completion criteria |
 | --- | --- | --- | --- | --- | --- | --- |
 | S-01 | Scaffold `src/`, `tests/`, `output/`, `requirements.txt`, and `src/models/base.py` | Riantama | 2 | M0 | — | A save-then-load round trip of a dummy model passes in `pytest`. A clean environment installs from `requirements.txt`. |
-| D-01 | Load both datasets and write the data understanding (EDA) | Riantama | 3 | M1 | Data release | The notebook section lists feature types, missing rates, target distribution, and the findings that drive later steps. |
+| D-01 | Load both datasets and write the data understanding (EDA), starting from `KAGGLE.md` sections 5 and 6 | Riantama | 3 | M1 | — | The notebook section lists feature types, missing rates, target distribution, and the findings that drive later steps. |
 | D-02 | Cleaning: missing values, duplicates, invalid values | Riantama | 3 | M1 | D-01 | No missing values remain in the arrays sent to logistic and linear regression. Each step states its reason. |
 | D-03 | Transformation: encoding, scaling, imbalance handling | Riantama | 4 | M2 | D-02 | Statistics come from training data only. A test row with an unseen category transforms without error. |
 | D-04 | Feature selection | Riantama | 2 | M2 | D-03 | The selected features and the selection evidence are recorded. Validation score with and without selection is reported. |
@@ -156,3 +159,5 @@ These failure modes are likely and easy to miss. Each one belongs to the task na
 4. **Numeric underflow** — Naive Bayes multiplies many small probabilities, so it works in log-space. Logistic regression clips before `log` (B-01, L-01).
 5. **Unseeded randomness** — Shuffles, splits, and weight initialization take a seed, or the Kaggle result is not reproducible (D-06, L-01, G-01, K-03).
 6. **Leakage** — Any statistic computed from test data, or from validation folds during cross-validation, inflates local scores (D-03, D-06).
+7. **Sentinel and noisy values** — `-1` in `usia_domain` and `durasi_registrasi_domain` means missing, and `level_liga` has jittered values around 1 to 4. Treating them as real numbers distorts scaling and splits (D-02).
+8. **Submission format** — `id` must be read as text, every test `id` appears exactly once, and the classification `target` is a probability, not a label (K-03).

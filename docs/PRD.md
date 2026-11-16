@@ -1,6 +1,6 @@
 # PRD — Tugas Besar 2 IF3070: Supervised Learning
 
-> **Status** Draft v1 · **Owner** Riantama Putra (18224061) · **Team** G06 IndomaretLabtekV · **Last updated** 2026-11-13
+> **Status** Draft v1 · **Owner** Riantama Putra (18224061) · **Team** G06 IndomaretLabtekV · **Last updated** 2026-11-16
 >
 > **Source** `docs/Spesifikasi Tugas Besar 2 IF3070 Dasar Inteligensi Artifisial 2026-2027.md` (spec v1.0, 12/11/2026). If this PRD and the spec disagree, the spec wins and this file gets fixed.
 
@@ -11,7 +11,7 @@ The course assignment asks each group to design, implement from scratch, experim
 - **Classification** — <https://www.kaggle.com/competitions/t2-if3070-c-2026-2027/>
 - **Regression** — <https://www.kaggle.com/competitions/t2-if3070-r-2026-2027/>
 
-The spec's story frames them as phishing detection and football match prediction. Its "Deskripsi Dataset" section instead describes lodging booking cancellations, and the cost-sensitive bonus talks about overbooking. The competitions are not open yet, so the real dataset is unknown (see Q-01 in `TODO.md`). Every document in this repository stays dataset-agnostic until the data is released.
+The competitions opened on 2026-11-16 and settle Q-01. Classification is binary phishing URL detection: 81 numeric features, scored by ROC AUC on predicted probabilities. Regression predicts a football player's overall rating (47–91) from 48 features, scored by RMSE. The spec's "Deskripsi Dataset" section (lodging cancellations) and the overbooking wording in the cost-sensitive bonus are outdated. `KAGGLE.md` holds the full competition context, data dictionary, and findings from the files.
 
 The work is graded on mandatory items plus up to 20 bonus points. Five people share it, so the scope, ownership, and rules have to be explicit to avoid duplicated or missing work.
 
@@ -21,7 +21,7 @@ The work is graded on mandatory items plus up to 20 bonus points. Five people sh
 | --- | --- | --- |
 | Complete every mandatory item | Functional requirements FR-01 to FR-17 verified | 17 of 17 |
 | Complete every bonus item | Bonus points earned | 20 of 20 (the cap) |
-| Rank high on Kaggle | Leaderboard rank, weighted 70% classification and 30% regression | Rank 1–3 (5 points) |
+| Rank high on Kaggle | Leaderboard score `0.7 * AUC_norm + 0.3 * RMSE_norm` (`KAGGLE.md` section 3) | Rank 1–3 (5 points) |
 | Stay reproducible | Rerunning the notebook on a fresh kernel recreates the submitted Kaggle files | Identical files |
 | Submit on time | Release link submitted on Edunex | Internal target Wed 2 Dec 2026, hard deadline Thu 3 Dec 2026 22.22 WIB |
 | Split work fairly | Effort points per member (`TEAM.md`) | Four members equal, Riantama highest |
@@ -66,7 +66,7 @@ The work is graded on mandatory items plus up to 20 bonus points. Five people sh
 - **FR-11** Linear Regression from scratch for the regression task. Training uses batch or mini-batch gradient descent. It supports L2 and L1 regularization. Numeric features are standardized before training. The bias term is not regularized. The normal equation may be added as a comparator.
 - **FR-12** Linear Regression is compared with scikit-learn `LinearRegression`, `Ridge`, and `Lasso` using at least MAE, RMSE, and R², with visualizations such as predicted versus actual and a residual plot.
 - **FR-13** Every model can be saved to a file and loaded back.
-- **FR-14** At least one Kaggle submission exists for each competition, and the notebook reproduces it.
+- **FR-14** At least one Kaggle submission exists for each competition, and the notebook reproduces it. Each file has columns `id,target` with every test `id` exactly once. Classification `target` is a phishing probability, regression `target` is a rating (`KAGGLE.md` section 2).
 
 ### Deliverables
 
@@ -83,7 +83,7 @@ The work is graded on mandatory items plus up to 20 bonus points. Five people sh
 | FR-B3 | Video of the log-loss contour lines and the (θ₀, θ₁) trajectory during training. | 2 | Irghi |
 | FR-B4 | Graph image of the relationship between features and the class variable in Naive Bayes. | 2 | Levina |
 | FR-B5 | An optimization algorithm not taught in class, explained and referenced, for up to three algorithms. No reference means no points. | 6 (2 each) | Irghi, Levina, Tiara |
-| FR-B6 | Cost-sensitive classification where a False Positive costs twice a False Negative. A notebook section plus analysis in the report. | 3 | Levina |
+| FR-B6 | Cost-sensitive classification where a False Positive costs twice a False Negative. The positive class is phishing (1), so a False Positive is a legitimate site flagged as phishing. A notebook section plus analysis in the report. | 3 | Levina |
 
 The spec also lists "Plis baca lorenya" for 100 obrigado. It carries no points. Everyone reads the lore.
 
@@ -103,3 +103,4 @@ The spec also lists "Plis baca lorenya" for 100 obrigado. It carries no points. 
 - **Open questions** — Tracked as Q-01 to Q-08 in `TODO.md`. Each one names who asks it on the Teams assignment post.
 - **Changes**
   - 2026-11-13 — C4.5 chosen for DTL. Logistic Regression chosen over KNN. Riantama owns the data pipeline and both Kaggle competitions. Project documents are written in English.
+  - 2026-11-16 — Kaggle competitions opened. Q-01 answered: binary phishing classification and player rating regression. `KAGGLE.md` added.

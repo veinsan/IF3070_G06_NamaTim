@@ -1,6 +1,6 @@
 # CONSTRAINT — Rules That Cannot Be Broken
 
-> **Last updated** 2026-11-13 · Applies to every team member and to the coding agent.
+> **Last updated** 2026-11-16 · Applies to every team member and to the coding agent.
 
 Breaking a rule in sections 1 to 4 can void the Kaggle bonus, zero the Kaggle Submission score, or fail the whole group (grade E for plagiarism). When a rule here and a clever idea disagree, the rule wins. When a rule here and the spec disagree, the spec wins and this file gets fixed.
 
@@ -20,8 +20,10 @@ What is required instead:
 
 - Each submission comes from **one** model, trained once, from this list for classification: from-scratch Decision Tree, Logistic Regression, or Naive Bayes. (KNN is allowed by the spec but is not built in this project.) The regression model is from-scratch Linear Regression, pending Q-03.
 - Cross-validation is used to choose settings. The final model is then retrained once on the training data.
-- The Kaggle leaderboard name equals the group name.
-- No external data and no hand-labeling of test rows.
+- The Kaggle team name follows the competition format `[GXX]-[Nama Kelompok]` with our group name (`KAGGLE.md` section 4, Q-09).
+- No external data and no hand-labeling of test rows. This includes the original public datasets behind both competitions.
+- At most 10 submissions per day per competition. The up to 3 final submissions are picked by local cross-validation score, not by public leaderboard score.
+- No code, predictions, or submission files are shared with or taken from another team.
 
 ## 2. Implementation Rules
 
@@ -40,6 +42,7 @@ What is required instead:
 ## 3. Data Handling
 
 - Training data and test data are never concatenated or merged.
+- Test features may be inspected to check for distribution shift, but nothing is fitted on them.
 - Every preprocessing step learns its statistics from training data only, then transforms the test data.
 - During cross-validation, preprocessing is fitted inside each training fold.
 - Kaggle data stays in `data/`, which is git-ignored.
@@ -66,3 +69,4 @@ Until the assistants answer, take the strict reading.
 | Q-03 Regression models for the Kaggle bonus | From-scratch Linear Regression only |
 | Q-04 Libraries outside the from-scratch classes | pandas, NumPy, and matplotlib only. Ask before adding anything else. |
 | Q-08 KNN alongside Logistic Regression | Not built |
+| Q-09 Brackets in the Kaggle team name | Use the format literally: `[G06]-[IndomaretLabtekV]` |
