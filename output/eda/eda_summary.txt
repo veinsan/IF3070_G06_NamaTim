@@ -1,0 +1,181 @@
+[C] train (8021, 83) test (3409, 82) pos_rate 0.5021
+
+[C] top 15 univariate |AUC|:
+                 feature  auc_uni  nan_tr      skew
+           indeks_google 0.856234       0 -0.145278
+        jumlah_hyperlink 0.181669     233  7.803785
+       peringkat_halaman 0.203146       0  0.480442
+         rasio_digit_url 0.695066     260  2.155898
+         lalu_lintas_web 0.312130       0  2.791016
+             usia_domain 0.317561       0  0.158066
+  kata_terpanjang_mentah 0.662742       0 11.204780
+             panjang_url 0.660609     343  7.301463
+rasio_redirect_eksternal 0.344566       0  2.334814
+    kata_terpanjang_path 0.643089       0 10.141846
+         domain_di_judul 0.638719       0 -1.271604
+     panjang_kata_mentah 0.626507       0  5.126332
+          rata_kata_path 0.625191       0 10.707473
+             anchor_aman 0.376474       0  0.527123
+              jumlah_www 0.379772       0  1.340150
+
+[C] top 10 KS shift train vs test:
+                  feature  ks_shift   mean_tr   mean_te
+   kata_terpanjang_mentah  0.026063 15.142501 16.014667
+         jumlah_hyperlink  0.025965 85.666795 89.978814
+         tautan_dalam_tag  0.025590 51.324411 53.116757
+              anchor_aman  0.024839 36.605711 37.895494
+     rasio_media_internal  0.024582 42.303987 43.667826
+ rasio_hyperlink_internal  0.023335  0.598360  0.609725
+      kata_terpendek_host  0.021569  5.023189  5.006160
+  domain_dengan_copyright  0.021500  0.435233  0.456732
+rasio_hyperlink_eksternal  0.021499  0.279615  0.268960
+ rasio_redirect_eksternal  0.019071  0.161910  0.151754
+
+[C] NaN rate by class (is missingness informative?):
+             feature  nan_tr  nan_rate_pos  nan_rate_neg
+    jumlah_hyperlink     233      0.027316      0.030796
+     rasio_digit_url     260      0.033524      0.031297
+         panjang_url     343      0.043705      0.041813
+ jumlah_garis_miring     648      0.071517      0.090135
+        jumlah_titik     304      0.038490      0.037306
+jumlah_css_eksternal     949      0.128135      0.108413
+     jumlah_redirect     743      0.095356      0.089885
+      formulir_login     327      0.037745      0.043816
+
+[C] rows with any NaN: train 3073, test 1344
+
+[C] usia_domain: -1 rows 1211, pos rate when -1 0.546, else 0.494, zero rows 53
+
+[C] durasi_registrasi_domain: -1 rows 31, pos rate when -1 0.290, else 0.503, zero rows 985
+
+[C] lalu_lintas_web: -1 rows 0, pos rate when -1 nan, else 0.502, zero rows 3142
+
+[C] peringkat_halaman: -1 rows 0, pos rate when -1 nan, else 0.502, zero rows 2080
+
+[C] exact feature duplicates: 0 rows in 0 groups; label-conflict rows 0
+
+[C] near-dup (URL block only): 28 rows, conflicts 10
+
+[C] test rows whose full feature vector appears in train: 0
+
+[C] |corr|>0.9 pairs: kata_terpanjang_mentah~kata_terpanjang_path:0.96
+
+[R] train (12883, 50) test (5522, 49) target mean 65.733 std 6.986 min 47 max 91
+
+[R] numeric features by |r| with target:
+                feature         r     r_log  nan_tr      skew  ks_shift
+                 reaksi  0.881877  0.864707       0 -0.114028  0.009394
+             ketenangan  0.690850  0.629546       0 -0.507503  0.012952
+                potensi  0.656802  0.655708       0 -0.006292  0.021187
+                   gaji  0.615643  0.758354       0  7.194515  0.018148
+               lompatan  0.585061  0.581100       0 -0.412750  0.006835
+      kekuatan_tembakan  0.559803  0.529567       0 -0.189417  0.015000
+                   visi  0.552227  0.504335       0 -0.326284  0.009021
+            nilai_pasar  0.548221  0.645205    1866  8.555562  0.014062
+           umpan_pendek  0.544579  0.447431       0 -1.193901  0.008688
+          umpan_panjang  0.538514  0.467468       0 -0.679299  0.007306
+      klausul_pelepasan  0.533123  0.856347     992  8.994389  0.018126
+           kontrol_bola  0.467164  0.350701       0 -1.419024  0.008938
+          lengkung_bola  0.430568  0.339562       0 -0.364525  0.009175
+                   usia  0.429164  0.449276       0  0.391568  0.018710
+           umpan_silang  0.408441  0.309572       0 -0.630775  0.007911
+                stamina  0.407726  0.351750       0 -0.930763  0.011375
+            agresivitas  0.399729  0.343473       0 -0.567883  0.007521
+           skill_dribel  0.390943  0.280776       0 -1.245827  0.013703
+    tembakan_jarak_jauh  0.388347  0.296807       0 -0.518265  0.008250
+akurasi_tendangan_bebas  0.373362  0.301682       0 -0.023544  0.013334
+         tendangan_voli  0.367374  0.284945       0 -0.244567  0.011825
+               kekuatan  0.365107  0.353846       0 -0.351373  0.015107
+          posisi_mental  0.359010  0.253754       0 -0.867074  0.007576
+       akurasi_sundulan  0.346820  0.253185       0 -0.911741  0.007760
+           penyelesaian  0.336034  0.265295       0 -0.474348  0.008376
+                penalti  0.329671  0.274854       0 -0.360975  0.012099
+      kesadaran_menjaga  0.322467  0.274333       0 -0.400975  0.007387
+             intersepsi  0.318489  0.272201       0 -0.387091  0.007720
+             kelincahan  0.290347  0.267198       0 -0.627866  0.010688
+          tekel_berdiri  0.284271  0.230547       0 -0.452285  0.006674
+         tekel_meluncur  0.261780  0.212800       0 -0.381452  0.006533
+       kecepatan_sprint  0.237232  0.218952       0 -0.989936  0.018889
+             akselerasi  0.235758  0.219814     385 -0.986704  0.019967
+          gerakan_skill  0.213118  0.202244       0  0.273697  0.003569
+ reputasi_internasional  0.211898  0.173117       0  1.278687  0.008270
+             level_liga -0.182287 -0.171174      61  1.932962  0.021806
+           keseimbangan  0.168094  0.152823       0 -0.661625  0.015581
+               berat_kg  0.117386  0.115964     520  0.227964  0.008332
+             kaki_lemah  0.108549  0.102034       0 -0.000530  0.008357
+              tinggi_cm  0.041995  0.042414     512 -0.009190  0.008788
+        kiper_menendang -0.020241 -0.033960       0  2.403307  0.014487
+         kiper_menyelam -0.017547 -0.034858       0  2.409069  0.009540
+        kiper_menangkap -0.017065 -0.035343       0  2.404863  0.016175
+          kiper_refleks -0.011384 -0.026892     139  2.427697  0.024563
+           kiper_posisi -0.010944 -0.030346     282  2.421424  0.018146
+
+[R] target by posisi_utama:
+                       size   mean   std
+posisi_utama                            
+Kiper                  1395  64.26  7.62
+Penyerang Sayap Kanan   283  64.69  7.82
+Gelandang Tengah       1499  65.30  7.12
+Penyerang Sayap Kiri    262  65.56  7.64
+Penyerang Tengah       1708  65.57  6.93
+Bek Kanan               948  65.76  6.49
+Bek Kiri                905  65.83  6.63
+Gelandang Kiri          712  65.98  6.64
+Gelandang Serang        759  66.09  7.44
+NaN                     566  66.12  7.25
+Bek Tengah             2198  66.13  6.64
+Gelandang Kanan         673  66.68  6.49
+Gelandang Bertahan      975  66.80  6.70
+
+[R] posisi_utama test counts: {'Bek Tengah': 974, 'Penyerang Tengah': 737, 'Gelandang Tengah': 612, 'Kiper': 571, 'Bek Kanan': 422, 'Gelandang Bertahan': 406, 'Bek Kiri': 396, 'Gelandang Serang': 336, 'Gelandang Kanan': 297, 'Gelandang Kiri': 293, 'NaN': 222, 'Penyerang Sayap Kanan': 140, 'Penyerang Sayap Kiri': 116}
+
+[R] target by kaki_dominan:
+              size   mean   std
+kaki_dominan                   
+Kanan         9713  65.51  7.04
+Kiri          3170  66.42  6.77
+
+[R] kaki_dominan test counts: {'Kanan': 4195, 'Kiri': 1327}
+
+[R] target by tipe_badan:
+                  size   mean   std
+tipe_badan                         
+Kurus (170-)       225  63.48  7.37
+Kurus (170-185)   2364  64.89  7.19
+NaN               1427  65.51  6.90
+Normal (170-)      359  65.58  7.43
+Kurus (185+)      1433  65.69  6.89
+Normal (170-185)  3737  65.70  6.80
+Normal (185+)     2680  66.00  6.68
+Kekar (170-)        43  66.91  6.67
+Kekar (185+)       241  67.61  6.63
+Kekar (170-185)    293  67.95  5.65
+Unik                81  80.25  5.49
+
+[R] tipe_badan test counts: {'Normal (170-185)': 1620, 'Normal (185+)': 1129, 'Kurus (170-185)': 1050, 'NaN': 622, 'Kurus (185+)': 601, 'Kekar (170-185)': 122, 'Normal (170-)': 112, 'Kurus (170-)': 111, 'Kekar (185+)': 102, 'Unik': 37, 'Kekar (170-)': 16}
+
+[R] level_liga rounded counts train {1.0: 9421, 2.0: 2045, 3.0: 894, 4.0: 462} test {1.0: 4144, 2.0: 839, 3.0: 325, 4.0: 186}
+
+[R] level_liga max |x-round(x)|: 0.0799
+
+[R] target by rounded level_liga:
+            size   mean
+level_liga             
+1.0         9421  66.21
+2.0         2045  65.99
+3.0          894  62.71
+4.0          462  60.05
+
+[R] Kiper rows 1395, gk-attr proxy>40 rows 1460, agree 0.9998
+
+[R] posisi NaN rows with gk proxy: 63
+
+[R] GK n=1460 top r: kiper_menyelam:0.96, kiper_posisi:0.95, kiper_refleks:0.95, kiper_menangkap:0.94, reaksi:0.88, kiper_menendang:0.87, kekuatan_tembakan:0.87, potensi:0.71, lompatan:0.67, gaji:0.59, ketenangan:0.54, visi:0.52
+
+[R] outfield n=11423 top r: reaksi:0.88, ketenangan:0.82, umpan_pendek:0.81, kontrol_bola:0.79, umpan_panjang:0.67, potensi:0.65, gaji:0.63, skill_dribel:0.60, lompatan:0.59, visi:0.58, kekuatan_tembakan:0.56, stamina:0.55
+
+[R] corr(potensi-target, usia): -0.846; target==potensi share 0.140; target<=potensi share 0.898
+
+[R] money zeros: nilai_pasar 66, gaji 61, klausul 0
+
+[R] duplicates (features): 0

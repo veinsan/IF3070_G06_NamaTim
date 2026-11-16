@@ -1,0 +1,153 @@
+"""Classification experiments. Run: python -m src.kaggle.exp_cls <group> [<group> ...]
+Each run appends to output/experiments/classification_results.jsonl. The narrative log is
+output/experiments/classification_log.md."""
+import sys
+
+import numpy as np
+import pandas as pd
+
+from src.kaggle.cv import DATA, log_result, repeated_cv
+from src.kaggle.models import C45Tree, LogisticRegressionGD, NaiveBayes
+from src.kaggle.prep import ClsPrep
+
+MODELS = {"lr": LogisticRegressionGD, "nb": NaiveBayes, "c45": C45Tree}
+TREE_PREP = dict(impute="none", log=False, scale=False, nan_ind=False)
+NB_BIN_PREP = dict(impute="none", nan_ind=False, bins_only=True, bins_mode="ordinal")
+
+
+def load():
+    tr = pd.read_csv(DATA["cls"] / "train.csv", dtype={"id": str})
+    return tr.drop(columns=["target"]), tr["target"].values
+
+
+def drop_conflicts(df, y):
+    """Drop training rows whose URL-structure block (first 37 features) repeats with different labels."""
+    feats = [c for c in df.columns if c != "id"][:37]
+    key = df[feats].fillna(-999).round(6).astype(str).agg("|".join, axis=1).values
+    g = pd.Series(y).groupby(key).transform("nunique").values
+    keep = g == 1
+    return df[keep], y[keep]
+
+
+def make_fp(prep_cfg, model, kw, clean=False):
+    def fp(dtr, ytr, dfs):
+        if clean:
+            dtr, ytr = drop_conflicts(dtr, ytr)
+        prep = ClsPrep(**prep_cfg).fit(dtr, ytr)
+        mkw = dict(kw)
+        Xtr = prep.transform(dtr)
+        if mkw.get("categorical_features") == "all":
+            mkw["categorical_features"] = list(range(Xtr.shape[1]))
+        m = MODELS[model](**mkw).fit(Xtr, ytr)
+        return [m.predict_proba(prep.transform(d))[:, 1] for d in dfs]
+    return fp
+
+
+def run(exps):
+    df, y = load()
+    out = []
+    for name, hyp, prep_cfg, model, kw, *opt in exps:
+        res = repeated_cv("cls", df, y, make_fp(prep_cfg, model, kw, *opt))
+        log_result("cls", name, hyp, dict(prep=prep_cfg, model=model, kw=kw), res)
+        out.append((name, res))
+    return out
+
+
+BEST_CLS = dict(bins=32, bins_mode="thermo", pairs_topk=15)
+LR = lambda **kw: dict(penalty="l2", alpha=1e-4, n_iter=3000, **kw)
+
+GROUPS = {
+    "baseline": [
+        ("lr_raw_scaled", "plain scaled LR baseline, no log", dict(log=False), "lr", LR()),
+        ("lr_log", "log1p of skewed cols helps LR", dict(), "lr", LR()),
+        ("nb_gauss_raw", "Gaussian NB baseline", dict(log=False, nan_ind=False, impute="none", scale=False), "nb", {}),
+        ("nb_gauss_log", "log makes features more Gaussian", dict(nan_ind=False, impute="none"), "nb", {}),
+        ("nb_bins10", "discretized NB, 10 quantile bins", dict(NB_BIN_PREP, bins=10), "nb", {"categorical_features": "all"}),
+        ("c45_default", "C4.5 pruned cf=.25 laplace", TREE_PREP, "c45", {}),
+        ("c45_unpruned", "C4.4: no pruning + laplace ranks better", TREE_PREP, "c45", dict(pruning=False)),
+    ],
+    "lr1": [
+        ("lr_alpha1e-3", "stronger L2", dict(), "lr", {**LR(), "alpha": 1e-3}),
+        ("lr_alpha1e-5", "weaker L2", dict(), "lr", {**LR(), "alpha": 1e-5}),
+        ("lr_nopen", "no penalty", dict(), "lr", {**LR(), "penalty": None}),
+        ("lr_no_nanind", "NaN indicators carry no signal (EDA rates equal)", dict(nan_ind=False), "lr", LR()),
+        ("lr_sentinel_keep", "-1 as value instead of NaN", dict(sentinel="keep"), "lr", LR()),
+        ("lr_clip001", "winsorize 0.1%/99.9% after log", dict(clip=0.001), "lr", LR()),
+        ("lr_logskew0.5", "log more columns", dict(log_skew=0.5), "lr", LR()),
+        ("lr_bins5", "GAM-like: raw + 5 quantile-bin one-hots", dict(bins=5), "lr", LR()),
+        ("lr_bins10", "GAM-like: raw + 10 bins", dict(bins=10), "lr", LR()),
+        ("lr_bins10_a1e-3", "10 bins, more L2 for the extra params", dict(bins=10), "lr", {**LR(), "alpha": 1e-3}),
+        ("lr_bins20_a1e-3", "20 bins", dict(bins=20), "lr", {**LR(), "alpha": 1e-3}),
+    ],
+    "lr2": [
+        ("lr_bins10_a3e-3", "bins10 more L2", dict(bins=10), "lr", {**LR(), "alpha": 3e-3}),
+        ("lr_bins10_a1e-2", "bins10 much more L2", dict(bins=10), "lr", {**LR(), "alpha": 1e-2}),
+        ("lr_bins7_a1e-3", "7 bins", dict(bins=7), "lr", {**LR(), "alpha": 1e-3}),
+        ("lr_bins15_a3e-3", "15 bins + more L2", dict(bins=15), "lr", {**LR(), "alpha": 3e-3}),
+        ("lr_bins10_only_a1e-3", "bins without raw columns", dict(bins=10, bins_only=True, nan_ind=True), "lr", {**LR(), "alpha": 1e-3}),
+        ("lr_bins10_en", "elastic net on bins10", dict(bins=10), "lr", {**LR(), "penalty": "elasticnet", "alpha": 1e-3, "l1_ratio": 0.5}),
+        ("lr_bins10_l1", "L1 on bins10", dict(bins=10), "lr", {**LR(), "penalty": "l1", "alpha": 3e-4}),
+        ("lr_spl5_a1e-3", "cubic splines 5 knots", dict(spline=5), "lr", {**LR(), "alpha": 1e-3}),
+        ("lr_spl8_a1e-3", "cubic splines 8 knots", dict(spline=8), "lr", {**LR(), "alpha": 1e-3}),
+        ("lr_spl8_a3e-3", "cubic splines 8 knots more L2", dict(spline=8), "lr", {**LR(), "alpha": 3e-3}),
+    ],
+    "lr3": [
+        ("lr_thermo10_a1e-3", "thermometer 10 bins: L2 = smoothness prior", dict(bins=10, bins_mode="thermo"), "lr", {**LR(), "alpha": 1e-3}),
+        ("lr_thermo20_a1e-3", "thermometer 20 bins", dict(bins=20, bins_mode="thermo"), "lr", {**LR(), "alpha": 1e-3}),
+        ("lr_thermo20_a3e-3", "thermometer 20 bins more L2", dict(bins=20, bins_mode="thermo"), "lr", {**LR(), "alpha": 3e-3}),
+        ("lr_thermo32_a3e-3", "thermometer 32 bins", dict(bins=32, bins_mode="thermo"), "lr", {**LR(), "alpha": 3e-3}),
+        ("lr_thermo20_a1e-2", "thermometer 20 bins strong L2", dict(bins=20, bins_mode="thermo"), "lr", {**LR(), "alpha": 1e-2}),
+        ("lr_thermo20_en", "thermometer 20 + elastic net (L1 on jumps = piecewise const)", dict(bins=20, bins_mode="thermo"), "lr", {**LR(), "penalty": "elasticnet", "alpha": 2e-3, "l1_ratio": 0.5}),
+    ],
+    "lr4": [
+        ("lr_bins10_pairs8", "GAM + pairwise products of top-8 features", dict(bins=10, pairs_topk=8), "lr", {**LR(), "alpha": 1e-3}),
+        ("lr_bins10_pairs15", "GAM + pairs of top-15", dict(bins=10, pairs_topk=15), "lr", {**LR(), "alpha": 1e-3}),
+        ("lr_bins10_pairs25_a3e-3", "GAM + pairs of top-25, more L2", dict(bins=10, pairs_topk=25), "lr", {**LR(), "alpha": 3e-3}),
+        ("lr_pairs15", "raw + pairs top-15 (no bins)", dict(pairs_topk=15), "lr", {**LR(), "alpha": 1e-3}),
+        ("lr_bins10_pca50", "PCA 50 comps on GAM matrix", dict(bins=10, pca=50), "lr", {**LR(), "alpha": 1e-3}),
+        ("lr_pca20", "PCA 20 on raw", dict(pca=20), "lr", {**LR(), "alpha": 1e-4}),
+        ("lr_pca0.99", "PCA 99% var on raw", dict(pca=0.99), "lr", {**LR(), "alpha": 1e-4}),
+    ],
+    "lr5": [(f"lr_thermo{b}_a{a:g}", f"thermo grid bins={b} alpha={a:g}", dict(bins=b, bins_mode="thermo"), "lr", {**LR(), "alpha": a})
+            for b in (24, 32, 48) for a in (2e-3, 5e-3)] + [
+        ("lr_thermo32_pairs15_a3e-3", "thermo32 + pairs top15", dict(bins=32, bins_mode="thermo", pairs_topk=15), "lr", {**LR(), "alpha": 3e-3}),
+        ("lr_thermo32_pairs25_a5e-3", "thermo32 + pairs top25 more L2", dict(bins=32, bins_mode="thermo", pairs_topk=25), "lr", {**LR(), "alpha": 5e-3}),
+    ],
+    "lr6": [(f"lr_thermo32_pairs{k}_a{a:g}", f"pairs grid k={k} alpha={a:g}", dict(bins=32, bins_mode="thermo", pairs_topk=k), "lr", {**LR(), "alpha": a})
+            for k in (10, 15, 20) for a in (2e-3, 5e-3)],
+    "lr7": [
+        ("lr_T32P15_split_google", "indeks_google x all raw: separate slopes for indexed sites", dict(BEST_CLS, split_by="indeks_google"), "lr", {**LR(), "alpha": 3e-3}),
+        ("lr_T32P15_sel60", "keep top-60 features (fold-internal univariate AUC)", dict(BEST_CLS, select_topk=60), "lr", {**LR(), "alpha": 3e-3}),
+        ("lr_T32P15_sel40", "keep top-40 features", dict(BEST_CLS, select_topk=40), "lr", {**LR(), "alpha": 3e-3}),
+        ("lr_T32P15_clean", "drop conflicting near-duplicate rows from training folds", BEST_CLS, "lr", {**LR(), "alpha": 3e-3}, True),
+        ("lr_T32P15_no_nanind", "no NaN indicators in the best setting", dict(BEST_CLS, nan_ind=False), "lr", {**LR(), "alpha": 3e-3}),
+        ("lr_T32P15_nolog", "log is irrelevant for thermo, check raw part", dict(BEST_CLS, log=False), "lr", {**LR(), "alpha": 3e-3}),
+    ],
+    "tree_nb": [
+        ("c45_leaf5", "larger leaves reduce variance", TREE_PREP, "c45", dict(min_samples_leaf=5, min_samples_split=10)),
+        ("c45_leaf10", "leaves >= 10", TREE_PREP, "c45", dict(min_samples_leaf=10, min_samples_split=20)),
+        ("c45_leaf20", "leaves >= 20", TREE_PREP, "c45", dict(min_samples_leaf=20, min_samples_split=40)),
+        ("c45_cf0.1", "stronger pruning cf=0.10", TREE_PREP, "c45", dict(cf=0.10)),
+        ("c45_cf0.5_leaf5", "lighter pruning cf=0.5, leaf 5", TREE_PREP, "c45", dict(cf=0.5, min_samples_leaf=5, min_samples_split=10)),
+        ("c45_depth8", "depth limit 8", TREE_PREP, "c45", dict(max_depth=8)),
+        ("c45_nomdl", "no MDL threshold correction", TREE_PREP, "c45", dict(mdl_correction=False)),
+        ("c45_nolaplace", "raw leaf frequencies", TREE_PREP, "c45", dict(laplace=False)),
+        ("c45_sentinel_keep", "-1 kept as value for the tree", dict(TREE_PREP, sentinel="keep"), "c45", {}),
+        ("nb_bins5", "NB 5 bins", dict(NB_BIN_PREP, bins=5), "nb", {"categorical_features": "all"}),
+        ("nb_bins20", "NB 20 bins", dict(NB_BIN_PREP, bins=20), "nb", {"categorical_features": "all"}),
+        ("nb_bins10_a5", "NB 10 bins, Laplace alpha 5", dict(NB_BIN_PREP, bins=10), "nb", {"categorical_features": "all", "alpha": 5.0}),
+        ("nb_bins10_sel40", "NB on top-40 features (fewer correlated votes)", dict(NB_BIN_PREP, bins=10, select_topk=40), "nb", {"categorical_features": "all"}),
+        ("nb_bins10_sel20", "NB on top-20 features", dict(NB_BIN_PREP, bins=10, select_topk=20), "nb", {"categorical_features": "all"}),
+        ("nb_gauss_log_sel20", "Gaussian NB log, top-20", dict(nan_ind=False, impute="none", select_topk=20), "nb", {}),
+    ],
+    "final": [
+        ("final_cls_1", "submission 1, converged (n_iter 20000)", BEST_CLS, "lr", {**LR(), "alpha": 3e-3, "n_iter": 20000}),
+        ("final_cls_2", "submission 2, converged (n_iter 20000)", dict(bins=32, bins_mode="thermo"), "lr", {**LR(), "alpha": 2e-3, "n_iter": 20000}),
+    ],
+}
+
+
+if __name__ == "__main__":
+    for g in sys.argv[1:]:
+        print(f"== {g}")
+        run(GROUPS[g])

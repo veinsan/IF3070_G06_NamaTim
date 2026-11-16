@@ -10,7 +10,7 @@ Update this table whenever a task changes to **Done**.
 
 | Owner | Points done | Points total |
 | --- | --- | --- |
-| Riantama | 0 | 34 |
+| Riantama | 10 | 34 |
 | Mishael | 0 | 21 |
 | Irghi | 0 | 21 |
 | Levina | 0 | 21 |
@@ -62,9 +62,9 @@ Update this table whenever a task changes to **Done**.
 
 | ID | Task | Owner | Pts | Status | Next step or verification |
 | --- | --- | --- | --- | --- | --- |
-| K-01 | Kaggle classification | Riantama | 5 | Blocked | Waits for the classifiers. Metric is ROC AUC on probabilities. Worth 70% of the leaderboard score. |
-| K-02 | Kaggle regression | Riantama | 3 | Blocked | Waits for G-02 and Q-03. Metric is RMSE, baseline 6.9676. |
-| K-03 | Submissions and reproducibility check | Riantama | 2 | Blocked | Waits for K-01 and K-02. |
+| K-01 | Kaggle classification | Riantama | 5 | Done | Single from-scratch LR in `src/kaggle/models.py` (own Kaggle models, `src/models/` untouched). Repeated stratified 5-fold x3 CV AUC: submission 1 (thermometer 32 bins + top-15 pairs, L2 3e-3) 0.98806 ± 0.0015, gap +0.006; submission 2 (thermometer only, L2 2e-3) 0.98754. Best C4.5 0.969, best NB 0.948. Plateau: the last 12 runs gave no paired gain > 2 SE. Log in `output/experiments/classification_log.md`. |
+| K-02 | Kaggle regression | Riantama | 3 | Done | From-scratch GD Linear Regression (Q-03 strict reading). Repeated 5-fold x3 CV RMSE: submission 1 (L1 1e-4) 0.40937 ± 0.006, submission 2 (L2 1e-5) 0.40988, baseline 6.9676. Key steps: position group x attribute interactions, least-squares and soft position imputation, money interactions. GD matches the normal equation (max prediction difference 1e-5). Log in `output/experiments/regression_log.md`. |
+| K-03 | Submissions and reproducibility check | Riantama | 2 | Done | Four files in `output/submissions/` (`classification_1/2.csv`, `regression_1/2.csv`), each validated against `sample_submission.csv` (`tests/test_kaggle_submit.py`). `python -m src.kaggle.submit` and a fresh-kernel `python -m nbconvert --execute` of `src/experiments/kaggle_classification.ipynb` and `kaggle_regression.ipynb` write byte-identical files (sha256 in `output/experiments/submission_hashes_script.sha`). Upload is done by the user (agent does not submit). The leaderboard team name is checked at upload time under Q-09. |
 | C-01 | Bonus: cost-sensitive classification | Levina | 5 | Pending | Positive class is phishing (1). A False Positive is a legitimate site flagged as phishing. |
 | N-01 | Assemble the final notebook | Riantama | 3 | Pending | Download the template from the spec link first. |
 | X-04 | Curate `output/` | Tiara | 2 | Pending | After N-01. |
@@ -97,4 +97,4 @@ Ask these as comments on the assignment post in Teams. The assistants do not ans
 | Q-06 | Does "model must be saved and loaded" apply to every model or only Linear Regression? | Current assumption: every model. | Tiara | Open |
 | Q-07 | Is one final notebook expected, or one per task? | Check the template first. Decides N-01. | Riantama | Open |
 | Q-08 | May a group implement both Logistic Regression and KNN and use KNN on Kaggle? | Only matters if KNN becomes an extra Kaggle candidate. Out of scope for now. | Riantama | Open |
-| Q-09 | The Kaggle team name format is `[GXX]-[Nama Kelompok]`. Are the brackets literal (`[G06]-[IndomaretLabtekV]`) or placeholders (`G06-IndomaretLabtekV`)? | The leaderboard bonus identifies groups by name. Decides K-03. | Riantama | Open |
+| Q-09 | The Kaggle team name format is `[GXX]-[Nama Kelompok]`. Are the brackets literal (`[G06]-[IndomaretLabtekV]`) or placeholders (`G06-IndomaretLabtekV`)? | The leaderboard bonus identifies groups by name. Check the team name when uploading the K-03 files. | Riantama | Open |
