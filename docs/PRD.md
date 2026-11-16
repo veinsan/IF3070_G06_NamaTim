@@ -93,7 +93,6 @@ The spec also lists "Plis baca lorenya" for 100 obrigado. It carries no points. 
 - **From-scratch purity** — From-scratch classes use math libraries only (NumPy and similar). scikit-learn appears only in the comparison code, pending Q-04.
 - **Lecture alignment** — Implementations follow the lecture slides first. Any method adapted from the internet is cited in a code comment and in the report references.
 - **Integrity** — The rules in `CONSTRAINT.md` apply to every member and to the coding agent.
-- **Honest AI disclosure** — Every use of generative AI is recorded and reported in the Generative AI usage form.
 - **Traceability** — Commits follow the semantic commit style so each member's contribution is visible.
 
 ## 7. Scope

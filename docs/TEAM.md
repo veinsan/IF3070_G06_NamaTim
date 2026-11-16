@@ -96,5 +96,4 @@ Bonus owned: optimizer (2 points).
 
 - If a task turns out much larger than its estimate, the owner says so in the group chat and the team moves a chore task (X or R) to rebalance. Algorithm cores stay with their owner.
 - If Q-02 moves the optimization bonus from Naive Bayes to the decision tree, B-04 (3 points) moves to Mishael. The team then moves chore tasks so both members return to 21 points.
-- Every member logs their own generative AI use for the form Irghi collects (X-02).
 - Questions to the assistants go on the Teams assignment post, never in private messages.

@@ -79,7 +79,7 @@ Update this table whenever a task changes to **Done**.
 | R-04 | Report: Naive Bayes and cost-sensitive | Levina | 2 | Pending | — |
 | R-05 | Report: Linear Regression | Tiara | 2 | Pending | — |
 | R-06 | Report assembly and PDF export | Levina | 2 | Pending | Needs R-01 to R-05 and X-02. |
-| X-02 | Generative AI form and task division section | Irghi | 2 | Pending | Ask every member to log AI use from day one. |
+| X-02 | Generative AI form and task division section | Irghi | 2 | Pending | — |
 | X-03 | `README.md` | Tiara | 2 | Pending | After N-01. |
 | X-01 | Release and Edunex submission | Mishael | 1 | Pending | Tag number depends on Q-05. |
 
