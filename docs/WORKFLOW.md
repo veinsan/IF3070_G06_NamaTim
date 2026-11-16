@@ -109,7 +109,7 @@ A task is done when all of these hold.
 
 ## Kaggle Submissions
 
-Only Riantama submits. Before each submission, the settings come from local validation, the model is a single from-scratch model, and the run is seeded. The full rules are in `CONSTRAINT.md` section 1.
+Only Riantama submits. Before each submission, the settings come from local validation, the model is a single from-scratch model, and the run is seeded. The file has columns `id,target` with every test `id` once, and its name and local validation score are logged next to the leaderboard score. Each competition allows 10 submissions per day. The full rules are in `CONSTRAINT.md` section 1, and the competition details are in `KAGGLE.md`.
 
 ## Release
 

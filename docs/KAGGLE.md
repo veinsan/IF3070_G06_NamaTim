@@ -1,0 +1,205 @@
+# KAGGLE — Competition Context
+
+> **Last updated** 2026-11-16 · **Owner** Riantama · Copied from the two competition pages (opened 2026-11-16) and checked against the downloaded files. If a competition page changes, update this file.
+
+Both competitions were written by the course assistants. They replace the dataset described in the spec's "Deskripsi Dataset" section (lodging cancellations), which answers Q-01.
+
+## 1. At a Glance
+
+| | Classification | Regression |
+| --- | --- | --- |
+| Title | Tugas Besar 2 IF3070: Klasifikasi Phishing | Tugas Besar 2 IF3070: Prediksi Bola |
+| URL | <https://www.kaggle.com/competitions/t2-if3070-c-2026-2027> | <https://www.kaggle.com/competitions/t2-if3070-r-2026-2027> |
+| Local data | `data/t2-if3070-c-2026-2027/` | `data/t2-if3070-r-2026-2027/` |
+| Task | Probability that a URL is phishing | Overall rating of a football player |
+| Target | `target`: 1 phishing, 0 legitimate | `target`: overall rating, 47–91 |
+| Rows (train / test) | 8,021 / 3,409 | 12,883 / 5,522 |
+| Features | 81, all numeric | 48: 45 numeric, 3 categorical |
+| Metric | ROC AUC (higher is better) | RMSE (lower is better) |
+| Baseline | 0.5 is a random guess | 6.9676, the mean-prediction RMSE |
+| Weight in the leaderboard bonus | 70% | 30% |
+| Model used (planned) | One from-scratch classifier (K-01) | From-scratch Linear Regression (K-02, Q-03) |
+
+The pages stress unseen data. The classification page says predictions must stay useful when URL patterns differ from the training examples. The regression page says predictions must hold for players from other positions and league levels. Treat local validation that looks too good as a warning sign, and check for distribution shift between train and test during D-01.
+
+## 2. Submission Format
+
+Both competitions use the same format. `sample_submission.csv` is a valid template.
+
+```text
+id,target
+a1b2c3d4,0.87
+```
+
+- One row per `id` in `test.csv`, each `id` exactly once.
+- Read `id` as text (`dtype={"id": str}`). IDs are 8-character hex strings, and some may look numeric.
+- Classification: `target` is a probability in [0, 1], not a 0/1 label. Use `predict_proba(X)[:, 1]` with the phishing class as column 1. AUC only depends on the ranking, so hard labels throw away score.
+- Regression: `target` is a rating number.
+
+## 3. Leaderboard and Scoring
+
+- Public leaderboard: 30% of the test data. Private leaderboard: 70%. The final rank uses the private one.
+- At most 10 submissions per day per competition.
+- Pick up to 3 final submissions. If none is picked, Kaggle uses the best public submission.
+- The final score for the Kaggle bonus combines both tracks:
+
+```text
+AUC_norm  = clip((AUC - 0.5) / 0.5, 0, 1)
+RMSE_norm = clip(1 - RMSE / 6.9676, 0, 1)
+Score     = 0.7 * AUC_norm + 0.3 * RMSE_norm
+```
+
+What this means for the plan:
+
+- Classification counts more than twice as much as regression. K-01 gets the tuning time first.
+- A regression model that only predicts the mean scores 0 on RMSE_norm. RMSE 3.5 gives about 0.5. RMSE 2.0 gives about 0.71.
+- Final picks come from local cross-validation, not from the public score (`CONSTRAINT.md` section 1). The public split is only 30% and is noisy.
+
+## 4. Competition Rules
+
+These are the rules from both competition pages. `CONSTRAINT.md` adds the course rules on top.
+
+- Open to IF3070 2026/2027 students. Teams of at most five, one team per student.
+- Kaggle team name format: `[GXX]-[Nama Kelompok]`, so ours is `[G06]-[IndomaretLabtekV]` (Q-09 asks whether the brackets are literal). The spec says one member in the Kaggle team is enough.
+- Use only the data on the competition page. External data, including the original public dataset, must not be used to reconstruct test labels.
+- Hand-labeling test data is forbidden.
+- The final score must be reproducible from the submitted code. Assistants may rerun it, and a non-reproducible submission can be disqualified.
+- No sharing of code, predictions, or submission files between teams.
+- Violations can lead to disqualification and an academic integrity case.
+
+Citations for the report:
+
+- Adinda, Fathur, rzi, and Steven Owen. *Tugas Besar 2 IF3070: Klasifikasi Phishing*. <https://www.kaggle.com/competitions/t2-if3070-c-2026-2027>, 2026. Kaggle.
+- Adinda, Fathur, rzi, and Steven Owen. *Tugas Besar 2 IF3070: Prediksi Bola*. <https://www.kaggle.com/competitions/t2-if3070-r-2026-2027>, 2026. Kaggle.
+
+## 5. Classification Data — Phishing URLs
+
+### Data dictionary
+
+All 81 features are numeric. Column names are in Indonesian, exactly as in the CSV.
+
+**URL structure**
+
+| Feature | Meaning |
+| --- | --- |
+| `panjang_url`, `panjang_hostname` | Length of the URL and of the hostname, in characters |
+| `alamat_ip` | 1 if the hostname is an IP address |
+| `jumlah_titik`, `jumlah_tanda_hubung`, `jumlah_at`, `jumlah_tanda_tanya`, `jumlah_dan`, `jumlah_sama_dengan`, `jumlah_garis_bawah`, `jumlah_tilde`, `jumlah_persen`, `jumlah_garis_miring`, `jumlah_bintang`, `jumlah_titik_dua`, `jumlah_koma`, `jumlah_titik_koma`, `jumlah_dolar`, `jumlah_spasi` | Count of `.` `-` `@` `?` `&` `=` `_` `~` `%` `/` `*` `:` `,` `;` `$` and spaces in the URL |
+| `jumlah_www`, `jumlah_com`, `jumlah_garis_miring_ganda` | Count of `www`, `.com`, and `//` |
+| `http_di_path` | Count of `http` in the URL path |
+| `token_https` | 1 if the URL contains the token `https` |
+| `rasio_digit_url`, `rasio_digit_host` | Share of digits in the URL and in the hostname |
+| `domain_punycode` | 1 if the domain uses punycode |
+| `port_nonstandar` | 1 if the URL uses a nonstandard port |
+| `tld_di_path`, `tld_di_subdomain` | 1 if a top-level domain appears in the path or in a subdomain |
+| `subdomain_abnormal` | 1 if the subdomain structure is abnormal |
+| `jumlah_subdomain` | Number of subdomains |
+| `awalan_akhiran` | 1 if the domain has a hyphenated prefix or suffix |
+| `domain_acak` | 1 if the domain looks randomly generated |
+| `layanan_pemendek` | 1 if the URL uses a URL shortener |
+| `ekstensi_path` | 1 if the path ends with a file extension |
+| `jumlah_redirect`, `jumlah_redirect_eksternal` | Number of redirects, and of redirects to an external domain |
+
+**Domain and text**
+
+| Feature | Meaning |
+| --- | --- |
+| `panjang_kata_mentah` | Total word length in the raw URL |
+| `pengulangan_karakter` | Number of repeated characters |
+| `kata_terpendek_mentah`, `kata_terpendek_host`, `kata_terpendek_path` | Shortest word length in the raw URL, hostname, and path |
+| `kata_terpanjang_mentah`, `kata_terpanjang_host`, `kata_terpanjang_path` | Longest word length in the raw URL, hostname, and path |
+| `rata_kata_mentah`, `rata_kata_host`, `rata_kata_path` | Average word length in the raw URL, hostname, and path |
+| `petunjuk_phishing` | Number of keywords common on phishing sites |
+| `domain_di_merek`, `merek_di_subdomain`, `merek_di_path` | 1 if a brand name appears in the domain, subdomain, or path |
+| `tld_mencurigakan` | 1 if the top-level domain is in a suspicious category |
+| `laporan_statistik` | Listed in phishing statistics reports (dictionary says 0/1, data has 0–3) |
+
+**Page content**
+
+| Feature | Meaning |
+| --- | --- |
+| `jumlah_hyperlink` | Number of hyperlinks on the page |
+| `rasio_hyperlink_internal`, `rasio_hyperlink_eksternal` | Share of hyperlinks to internal and external domains |
+| `jumlah_css_eksternal` | Number of external CSS files |
+| `rasio_redirect_eksternal`, `rasio_error_eksternal` | Share of external redirects and external errors |
+| `formulir_login` | 1 if the page has a login form |
+| `favicon_eksternal` | 1 if the favicon loads from an external domain |
+| `tautan_dalam_tag` | Share of links inside tags (0–100) |
+| `rasio_media_internal`, `rasio_media_eksternal` | Share of internal and external media (0–100) |
+| `penggunaan_iframe`, `jendela_popup`, `event_onmouseover`, `klik_kanan` | 1 if the page uses iframes, popups, onmouseover, or disables right-click |
+| `anchor_aman` | Share of anchors with safe links (0–100) |
+| `judul_kosong`, `domain_di_judul`, `domain_dengan_copyright` | Empty title, domain in title, domain in the copyright text |
+
+**External signals**
+
+| Feature | Meaning |
+| --- | --- |
+| `domain_terdaftar_whois` | 1 if the domain is registered in WHOIS |
+| `durasi_registrasi_domain` | Domain registration length, -1 if not available |
+| `usia_domain` | Domain age, -1 if not available |
+| `lalu_lintas_web` | Web traffic rank, -1 if not available |
+| `catatan_dns` | 1 if the domain has DNS records |
+| `indeks_google` | 1 if the domain is indexed by Google |
+| `peringkat_halaman` | PageRank, -1 if not available |
+
+### Observed in the files (2026-11-16)
+
+- Classes are balanced: 4,027 phishing and 3,994 legitimate. Imbalance handling is probably unnecessary, but D-03 should say so with this evidence.
+- Missing values (NaN) in 8 columns, train / test: `jumlah_css_eksternal` 949 / 398, `jumlah_redirect` 743 / 319, `jumlah_garis_miring` 648 / 302, `panjang_url` 343 / 163, `formulir_login` 327 / 129, `jumlah_titik` 304 / 136, `rasio_digit_url` 260 / 111, `jumlah_hyperlink` 233 / 105. These columns load as float because of the NaN.
+- Sentinel -1 means "not available": `usia_domain` 1,211 rows, `durasi_registrasi_domain` 31 rows. `lalu_lintas_web` and `peringkat_halaman` never contain -1 in the files, even though the dictionary allows it. Treat -1 as missing or add an indicator, never as a real age.
+- 32 columns are binary 0/1. No constant columns. No duplicate rows. No ID overlap between train and test.
+- Several columns are heavily skewed (`panjang_url` up to 1,659, `jumlah_hyperlink` up to 4,608, `lalu_lintas_web` up to about 10.8 million). Logistic regression will likely need a log transform before standardization.
+
+## 6. Regression Data — Football Player Ratings
+
+### Data dictionary
+
+**Profile**
+
+| Feature | Meaning |
+| --- | --- |
+| `potensi` | Maximum potential rating |
+| `nilai_pasar`, `gaji`, `klausul_pelepasan` | Market value, wage, and release clause, in euro |
+| `usia`, `tinggi_cm`, `berat_kg` | Age in years, height in cm, weight in kg |
+| `level_liga` | League level the player plays in |
+| `kaki_lemah`, `gerakan_skill`, `reputasi_internasional` | Weak foot, skill moves, international reputation (1–5) |
+
+**Technical and physical attributes** (each roughly 1–99)
+
+`akselerasi`, `kecepatan_sprint`, `penyelesaian`, `kekuatan_tembakan`, `tembakan_jarak_jauh`, `posisi_mental`, `tendangan_voli`, `penalti`, `umpan_silang`, `umpan_pendek`, `umpan_panjang`, `visi`, `akurasi_tendangan_bebas`, `lengkung_bola`, `skill_dribel`, `kontrol_bola`, `kelincahan`, `keseimbangan`, `reaksi`, `ketenangan`, `intersepsi`, `akurasi_sundulan`, `kesadaran_menjaga`, `tekel_berdiri`, `tekel_meluncur`, `lompatan`, `stamina`, `kekuatan`, `agresivitas`.
+
+**Goalkeeper attributes**
+
+`kiper_menyelam`, `kiper_menangkap`, `kiper_menendang`, `kiper_posisi`, `kiper_refleks`. Every player has them, not only goalkeepers.
+
+**Categorical**
+
+| Feature | Values in the files |
+| --- | --- |
+| `posisi_utama` | 12 positions plus NaN: Bek Tengah, Bek Kanan, Bek Kiri, Gelandang Tengah, Gelandang Bertahan, Gelandang Serang, Gelandang Kanan, Gelandang Kiri, Penyerang Tengah, Penyerang Sayap Kanan, Penyerang Sayap Kiri, Kiper. The dictionary says 4 groups, the data is finer. |
+| `kaki_dominan` | Kanan, Kiri. No missing values. |
+| `tipe_badan` | Body type with a height band plus NaN: Normal, Kurus, Kekar, each with (170-), (170-185), (185+), and Unik. |
+
+### Observed in the files (2026-11-16)
+
+- Target mean 65.73, standard deviation 6.99, median 66. The 6.9676 baseline is about one standard deviation.
+- Missing values, train / test: `nilai_pasar` 1,866 / 822, `tipe_badan` 1,427 / 622, `klausul_pelepasan` 992 / 442, `posisi_utama` 566 / 222, `berat_kg` 520 / 213, `tinggi_cm` 512 / 234, `akselerasi` 385 / 180, `kiper_posisi` 282 / 108, `kiper_refleks` 139 / 58, `level_liga` 61 / 28.
+- `level_liga` is noisy: only 39% of its values are whole numbers. The rest sit near 1, 2, 3, or 4 (for example 1.0145 or 2.9944). Rounding recovers four levels (9,421 / 2,045 / 894 / 462 rows). D-02 should decide whether to round it and treat it as ordinal or categorical.
+- `klausul_pelepasan` also has non-integer values. `nilai_pasar` and `gaji` contain zeros (66 and 61 rows), which matters for a log transform.
+- Money columns are heavily skewed (`nilai_pasar` up to 174.5 million, `klausul_pelepasan` up to 370.8 million). Log transform before standardization.
+- Strong single predictors: `reaksi` (correlation 0.88 with the target) and `potensi` (0.66). Expect a large gain over the baseline from linear regression alone.
+- No negative values, no duplicate rows, no ID overlap between train and test.
+
+## 7. Implications for the Pipeline
+
+These feed D-01 to D-05, K-01, K-02, and C-01. They are starting points, not decisions.
+
+| Topic | Classification | Regression |
+| --- | --- | --- |
+| Missing values | Impute for logistic regression. The tree handles NaN natively (T-02). Naive Bayes needs a rule. | Impute numerics. Treat NaN in `posisi_utama` and `tipe_badan` as its own category or impute. |
+| Sentinels and noise | Map -1 in `usia_domain` and `durasi_registrasi_domain` to missing, or add an indicator. | Round `level_liga`. |
+| Encoding | None needed, everything is numeric. `categorical_features` for the tree and Naive Bayes is empty unless binary columns are passed as categorical. | One-hot `posisi_utama`, `kaki_dominan`, `tipe_badan`. Consider splitting `tipe_badan` into type and height band. |
+| Scaling | Log-transform skewed counts, then standardize. | Log-transform money columns, then standardize. Required by FR-11. |
+| Imbalance | Classes are balanced. Document it and skip resampling. | Not applicable. |
+| Output | Probabilities from `predict_proba`. | Rating numbers. Clipping to 47–91 is safe. |
+| Cost-sensitive bonus (C-01) | Positive class is phishing (1). A False Positive, a legitimate site flagged as phishing, costs twice a False Negative. | Not applicable. |

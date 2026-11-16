@@ -1,6 +1,6 @@
 # Project Tasks — Tugas Besar 2 IF3070
 
-> **Last updated** 2026-11-13 · Hard deadline **Thu 3 Dec 2026 22.22 WIB** · Internal target **Wed 2 Dec 2026**
+> **Last updated** 2026-11-16 · Hard deadline **Thu 3 Dec 2026 22.22 WIB** · Internal target **Wed 2 Dec 2026**
 
 Task IDs, dependencies, and completion criteria come from `ARCHITECTURE.md`. Status is one of **Pending**, **In progress**, **Blocked**, or **Done**. Mark a task **Done** only after its completion criteria have been checked, and write what was checked in the last column.
 
@@ -28,8 +28,8 @@ Update this table whenever a task changes to **Done**.
 | ID | Task | Owner | Pts | Status | Next step or verification |
 | --- | --- | --- | --- | --- | --- |
 | D-06 | Validation harness and metrics | Riantama | 3 | Pending | Does not need the Kaggle data. Start after S-01. |
-| D-01 | Load data and EDA | Riantama | 3 | Blocked | Kaggle competitions are not open yet. |
-| D-02 | Cleaning | Riantama | 3 | Blocked | Waits for D-01. |
+| D-01 | Load data and EDA | Riantama | 3 | Pending | Data is in `data/`. Start from the findings in `KAGGLE.md` sections 5 and 6. |
+| D-02 | Cleaning | Riantama | 3 | Pending | After D-01. Covers NaN, `-1` sentinels, and the noisy `level_liga`. |
 | T-01 | C4.5 core | Mishael | 6 | Pending | Start after S-01. |
 | T-02 | Null handling in the tree | Mishael | 3 | Pending | After T-01. |
 | L-01 | Logistic regression core | Irghi | 4 | Pending | Start after S-01. |
@@ -43,9 +43,9 @@ Update this table whenever a task changes to **Done**.
 
 | ID | Task | Owner | Pts | Status | Next step or verification |
 | --- | --- | --- | --- | --- | --- |
-| D-03 | Encoding, scaling, imbalance | Riantama | 4 | Blocked | Waits for D-02. Library use depends on Q-04. |
-| D-04 | Feature selection | Riantama | 2 | Blocked | Waits for D-03. |
-| D-05 | PCA | Riantama | 2 | Blocked | Waits for D-03. |
+| D-03 | Encoding, scaling, imbalance | Riantama | 4 | Pending | After D-02. Classes are balanced (4,027 / 3,994). Library use depends on Q-04. |
+| D-04 | Feature selection | Riantama | 2 | Pending | After D-03. |
+| D-05 | PCA | Riantama | 2 | Pending | After D-03. |
 | T-03 | Tree overfitting control | Mishael | 3 | Pending | Pruning method follows the lecture transcripts. |
 | T-04 | Tree save/load and scikit-learn comparison | Mishael | 3 | Pending | Needs D-06. |
 | T-05 | Bonus: tree image with `top_n` | Mishael | 3 | Pending | Rendering tool depends on Q-04. |
@@ -62,10 +62,10 @@ Update this table whenever a task changes to **Done**.
 
 | ID | Task | Owner | Pts | Status | Next step or verification |
 | --- | --- | --- | --- | --- | --- |
-| K-01 | Kaggle classification | Riantama | 5 | Blocked | Waits for the data and the classifiers. |
-| K-02 | Kaggle regression | Riantama | 3 | Blocked | Waits for the data, G-02, and Q-03. |
+| K-01 | Kaggle classification | Riantama | 5 | Blocked | Waits for the classifiers. Metric is ROC AUC on probabilities. Worth 70% of the leaderboard score. |
+| K-02 | Kaggle regression | Riantama | 3 | Blocked | Waits for G-02 and Q-03. Metric is RMSE, baseline 6.9676. |
 | K-03 | Submissions and reproducibility check | Riantama | 2 | Blocked | Waits for K-01 and K-02. |
-| C-01 | Bonus: cost-sensitive classification | Levina | 5 | Pending | Positive class depends on the dataset (Q-01). |
+| C-01 | Bonus: cost-sensitive classification | Levina | 5 | Pending | Positive class is phishing (1). A False Positive is a legitimate site flagged as phishing. |
 | N-01 | Assemble the final notebook | Riantama | 3 | Pending | Download the template from the spec link first. |
 | X-04 | Curate `output/` | Tiara | 2 | Pending | After N-01. |
 
@@ -89,7 +89,7 @@ Ask these as comments on the assignment post in Teams. The assistants do not ans
 
 | ID | Question | Why it matters | Asked by | Status |
 | --- | --- | --- | --- | --- |
-| Q-01 | What is the real dataset? The story says phishing and football, the dataset section says lodging cancellations. | Sets the target type, the positive class for C-01, and whether classification is binary. | Riantama | Open until Kaggle opens |
+| Q-01 | What is the real dataset? The story says phishing and football, the dataset section says lodging cancellations. | Sets the target type, the positive class for C-01, and whether classification is binary. | Riantama | Answered 2026-11-16 by the Kaggle pages: binary phishing classification and player rating regression. See `KAGGLE.md`. |
 | Q-02 | Which algorithms count for the optimization bonus? The spec says "poin 2–4" in one place and "poin 2–5" in another. Does it apply to Naive Bayes, and what counts as "not taught in class"? | Decides L-05, B-04, and G-05, worth 6 points. | Irghi | Open |
 | Q-03 | Which models are allowed for the regression Kaggle bonus? The allowed list names only classifiers. | Decides K-02. Current assumption: from-scratch Linear Regression. | Riantama | Open |
 | Q-04 | Which libraries are allowed outside the from-scratch classes: scikit-learn for preprocessing and PCA, imbalanced-learn, graphviz, networkx, ffmpeg, pandas? | Decides D-03 to D-05 and the three visual bonuses. | Riantama | Open |
@@ -97,3 +97,4 @@ Ask these as comments on the assignment post in Teams. The assistants do not ans
 | Q-06 | Does "model must be saved and loaded" apply to every model or only Linear Regression? | Current assumption: every model. | Tiara | Open |
 | Q-07 | Is one final notebook expected, or one per task? | Check the template first. Decides N-01. | Riantama | Open |
 | Q-08 | May a group implement both Logistic Regression and KNN and use KNN on Kaggle? | Only matters if KNN becomes an extra Kaggle candidate. Out of scope for now. | Riantama | Open |
+| Q-09 | The Kaggle team name format is `[GXX]-[Nama Kelompok]`. Are the brackets literal (`[G06]-[IndomaretLabtekV]`) or placeholders (`G06-IndomaretLabtekV`)? | The leaderboard bonus identifies groups by name. Decides K-03. | Riantama | Open |
