@@ -10,7 +10,7 @@ Ir. Windy Gambetta, M.B.A
 
 *Dipersiapkan oleh Tim Asisten Laboratorium Inteligensi Artifisial 2023*
 
-*Versi: 1.0 - 12/11/2026*
+*Versi: 1.2 - 16/11/2026*
 
 *Sistem pengerjaan:* ***Take Home Berkelompok***
 
@@ -21,6 +21,14 @@ Ir. Windy Gambetta, M.B.A
 #
 
 # Log Perubahan Dokumen
+
+**Versi 1.1 (16/11/2026)**
+
+Mengganti link Kaggle dengan yang sesuai
+
+**Versi 1.2 (16/11/2026)**
+
+Mengganti deskripsi dataset dan tulisan pada *cost-sensitive classification*.
 
 #
 
@@ -144,7 +152,7 @@ Ingat, tidak semua prediksi bisa menjadi kenyataan, tetapi setiap ancaman digita
 
 ## Deskripsi Dataset
 
-*Dataset* yang digunakan merupakan data tentang pembatalan pemesanan pada penginapan. Ada banyak jenis fitur yang numerik dan juga kategorikal sehingga Anda harus memahami dan melakukan penyesuaian sebelum diproses. Deskripsi fitur dan target *dataset* dapat dilihat di Kaggle [<u>Klasifikasi</u>](https://www.kaggle.com/competitions/t2-if3070-c-2026-2027/data) dan [<u>Regresi</u>](https://www.kaggle.com/competitions/t2-if3070-r-2026-2027/data).
+*Dataset* yang digunakan terdiri dari dua bagian. Bagian pertama berisi data klasifikasi situs *phishing*, dengan fitur yang menggambarkan struktur URL, teks, dan konten halaman. Bagian kedua berisi data regresi *rating* pemain sepak bola, dengan fitur profil, atribut teknis, dan atribut kiper. Keduanya memuat fitur numerik dan kategorikal sehingga Anda perlu memahami konteks setiap fitur dan menyesuaikan tipe serta nilainya sebelum data diproses. Deskripsi fitur dan target *dataset* dapat dilihat di Kaggle [<u>Klasifikasi</u>](https://www.kaggle.com/t/c3826d3b82944c7f9d54f2effbe5a8de) dan [<u>Regresi</u>](https://www.kaggle.com/t/873ab2297df6486b9ed2fa40d7c8f293).
 
 ## Tahapan Pengolahan Data
 
@@ -197,7 +205,7 @@ Pada tugas ini, Anda diminta untuk mengimplementasikan algoritma pembelajaran me
 6. Bandingkan hasilnya dengan LinearRegression, Ridge, dan Lasso dari *scikit-learn* menggunakan *metrics* regresi yang sesuai, minimal **MAE, RMSE, dan R²**, disertai visualisasi (misalnya *predicted vs actual* dan *residual plot*).
 7. Model harus bisa di-*save* dan di-*load*. Implementasinya dibebaskan.
 
-1. **Kaggle Submission** padaKaggle [<u>Klasifikasi</u>](https://www.kaggle.com/competitions/t2-if3070-c-2026-2027) dan [<u>Regresi</u>](https://www.kaggle.com/competitions/t2-if3070-r-2026-2027/) minimal 1 *submission*.
+1. **Kaggle Submission** pada Kaggle [<u>Klasifikasi</u>](https://www.kaggle.com/t/c3826d3b82944c7f9d54f2effbe5a8de) dan [<u>Regresi</u>](https://www.kaggle.com/t/873ab2297df6486b9ed2fa40d7c8f293) minimal 1 *submission*.
 
 Untuk poin 2–5, algoritma optimasi model selain yang diajarkan di kelas akan dihitung sebagai bonus.
 
@@ -239,7 +247,9 @@ Implementasikan algoritma untuk **mengoptimasi model** (selain algoritma yang te
 
 1. **Cost-sensitive classification** (3 poin)
 
-Tidak semua prediksi salah bernilai sama. Di sini *False Positive* akan lebih mahal dibandingkan *False Negative* karena akan menyebabkan penginapan dapat *overbooked*. Dengan asumsi *False Positive* 2 kali lebih mahal dibandingkan *False Negative*, bagaimana penanganan Anda berubah pada *task* ini? Tambahkan bagian ini di *notebook* dan cantumkan juga analisisnya di laporan kalian.
+Tidak semua kesalahan prediksi bernilai sama. Pada klasifikasi *phishing* ini, *False Negative* (*phishing* lolos) lebih mahal daripada *False Positive* (alarm palsu), karena kredensial pengguna bisa dicuri. Asumsikan biaya *False Negative* dua kali biaya *False Positive*.
+
+Bagaimana penanganan Anda berubah? Jelaskan pilihan ambang keputusan, pembobotan kelas, atau pendekatan lain, lalu bandingkan dampaknya terhadap biaya keseluruhan dan metrik evaluasi. Tambahkan bagian ini di *notebook* dan cantumkan analisisnya di laporan Anda.
 
 1. **Plis baca lorenya :) 🙏 [100 obrigado]**
 
