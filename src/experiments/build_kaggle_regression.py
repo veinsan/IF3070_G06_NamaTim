@@ -64,14 +64,15 @@ cells.append(md(
     "The rating behaves like a position-specific weighted sum of attributes. A goalkeeper is rated on the `kiper_*` "
     "attributes, a centre back on defending, and a striker on finishing. One linear model can represent this by "
     "giving every position group its own slope on every skill attribute (position x attribute interactions). On top "
-    "of that, missing values are filled by models fitted on the training split, and a few nonlinear terms capture "
-    "how age, potential, and money relate to the rating.\n\n"
+    "of that, missing values are filled by models fitted on the training split, a thermometer code gives the key "
+    "columns a free shape, and a few products capture how age, potential, and money relate to the rating.\n\n"
     "```\n"
     "raw features (48)\n"
     "    |\n"
     "    +-- clean: round level_liga, log1p money, split tipe_badan\n"
-    "    +-- impute: least squares from complete columns; position by a classifier (soft probabilities)\n"
-    "    +-- construct: position group x skill attributes, squares, money x age / level / potential, age one-hot\n"
+    "    +-- impute: least squares from complete columns; position by a from-scratch softmax classifier (soft probabilities)\n"
+    "    +-- construct: position group x skill attributes, squares, money x age / level / potential, age one-hot,\n"
+    "    |              thermometer code on reaksi / potensi / ketenangan / usia / money, separate slopes for imputed money\n"
     "    +-- standardize every column with training statistics\n"
     "         |\n"
     "    Linear Regression (batch gradient descent with Nesterov momentum, L1 proximal step) -> clip to [47, 91]\n"
@@ -264,8 +265,9 @@ cells.append(md(
     "for the decision. The cross-validation numbers quoted come from the experiment log, loaded below."
 ))
 cells.append(md(
-    "Preparation steps may use `sklearn`. Every statistic comes from the training split only, then transforms the "
-    "other sets. The steps are implemented in `RegPrep` (`src/kaggle/prep.py`)."
+    "Preparation steps may use `sklearn`, but the submitted pipeline does not need it: the position classifier is the "
+    "from-scratch `SoftmaxRegressionGD` (`src/kaggle/models.py`). Every statistic comes from the training split only, "
+    "then transforms the other sets. The steps are implemented in `RegPrep` (`src/kaggle/prep.py`)."
 ))
 cells.append(code(
     "LOG = pd.DataFrame([json.loads(l) for l in open(CFG.LOG_FILE, encoding='utf-8')]).drop_duplicates('name', keep='last').set_index('name')\n"
@@ -298,22 +300,31 @@ cells.append(md(
     "### Missing Values\n\n"
     "A median is a poor guess for a goalkeeper's missing `kiper_refleks`, because the median player is an outfield "
     "player. Each numeric column with NaN is therefore predicted by least squares from the columns that are complete "
-    "in the training split. A missing position is predicted by a multinomial logistic regression on the standardized "
-    "attributes, and its one-hot vector is replaced by the predicted probabilities (soft imputation)."
+    "in the training split. A missing position is predicted by a from-scratch softmax regression on the standardized "
+    "attributes plus left-foot and build indicators, and its one-hot vector is replaced by the predicted probabilities "
+    "(soft imputation). An imputed money value is only a guess from the other columns, so every term built from a "
+    "money column gets a second copy multiplied by that column's missing indicator: imputed money gets its own slopes."
 ))
 cells.append(code(
     "imp = RegPrep(**BEST['prep']).fit(X_tr, y_tr)\n"
     "print('imputation models for:', list(imp.imp_))\n"
     "miss, proba = imp._pos_proba(imp._base(X_va), imp._numeric_frame(imp._base(X_va)))\n"
     "print(f'validation rows with missing position: {miss.sum()}, mean top class probability {proba.max(1).mean():.3f}')\n"
-    "cv_table(['grp_fs_a1e-4', 'grp_fs_centroid', 'grp_fs_linimp', 'grp_fs_linimp_clf', 'grp_fs_linimp_soft'])"
+    "print('position classifier:', type(imp.pos_clf_).__name__, '| iterations', imp.pos_clf_.n_iter_)\n"
+    "cv_table(['grp_fs_a1e-4', 'grp_fs_centroid', 'grp_fs_linimp', 'grp_fs_linimp_clf', 'grp_fs_linimp_soft',\n"
+    "          'b6_money_cross', 'r2_sm_C1', 'r2_pf_attrs_cat', 'r2_money_nanx'])"
 ))
 cells.append(md(
     "#### Insights\n\n"
     "> Model-based imputation is the second largest gain of the study. Least squares imputation lowers RMSE from "
     "0.572 to 0.492, mostly by fixing goalkeepers with missing goalkeeper attributes. Soft position imputation then "
     "reaches 0.423, against 0.428 for the hard label and 0.523 for the nearest centroid, because a player whose "
-    "position is uncertain gets a blend of the position formulas instead of one possibly wrong formula."
+    "position is uncertain gets a blend of the position formulas instead of one possibly wrong formula.\n\n"
+    "> Replacing scikit-learn's `LogisticRegression` with the from-scratch softmax gives the same CV (0.40939 against "
+    "0.40937, inside the paired noise), and adding the foot and build indicators to the classifier gains 0.0003. Taking "
+    "the larger of the nine position predictions instead of the blend was much worse (0.76 against 0.60 RMSE on the "
+    "missing-position rows), so the listed position is not simply the best-rated one. Separate slopes for imputed "
+    "money lower RMSE by 0.0013: an imputed value should not get the weight of an observed one."
 ))
 cells.append(md(
     "### Duplicates\n\n"
@@ -364,21 +375,29 @@ cells.append(md(
     "The main construction is position group x skill attribute: every one of the nine position groups (GK, CB, FB, "
     "DM, CM, AM, WM, W, ST) gets its own slope on every skill attribute. Smaller additions are squares of the "
     "strongest attributes, age one-hot terms, and log money multiplied by age, league level, potential, and itself, "
-    "since the market value of a given rating depends on those factors."
+    "since the market value of a given rating depends on those factors. Finally a thermometer code $[x \\ge q_i]$ over "
+    "16 training quantiles is added for `reaksi`, `potensi`, `ketenangan`, `usia`, and the three money columns, so the "
+    "model can bend at the top of the rating scale, where the round 1 model underpredicted by about 0.4."
 ))
 cells.append(code(
     "Xt = imp.transform(X_tr)\n"
     "names = pd.Series(imp.names_)\n"
     "print('total columns:', len(names), '| position interactions:', names.str.contains(r'^[A-Z]{1,2}\\*').sum(),\n"
-    "      '| products:', len(BEST['prep']['poly']), '| age one-hot:', names.str.startswith('age=').sum())\n"
-    "cv_table(['lin_all_clean', 'lin_inter_gk', 'lin_inter_pos', 'lin_inter_group', 'soft_inter_attrs', 'attrs_age_oh', 'combo_money_all', 'm_pot'])"
+    "      '| products:', len(BEST['prep']['poly']), '| age one-hot:', names.str.startswith('age=').sum(),\n"
+    "      '| thermometer:', names.str.startswith('thr_').sum(), '| imputed-money slopes:', names.str.startswith('nan_').sum() - len(imp.nan_cols_))\n"
+    "cv_table(['lin_all_clean', 'lin_inter_gk', 'lin_inter_pos', 'lin_inter_group', 'soft_inter_attrs', 'attrs_age_oh', 'combo_money_all', 'm_pot',\n"
+    "          'r2_thermo_key16', 'r2_t16_nanx', 'r2_t16_nanx_pf', 'r2_t32_nanx', 'r2_t16all_nanx', 'r2_gk_full'])"
 ))
 cells.append(md(
     "#### Insights\n\n"
     "> Position interactions are the decisive step: RMSE falls from 1.33 to 0.58, which shows the rating really is a "
     "different weighted sum for each position. Nine groups beat the twelve raw positions because left and right "
     "variants share a formula and fewer parameters are estimated. Restricting interactions to skill attributes, the "
-    "age one-hot, and the money interactions each add a smaller, significant gain."
+    "age one-hot, and the money interactions each add a smaller, significant gain. The thermometer on the key columns "
+    "is the largest round 2 gain (0.0028), and with the imputed-money slopes and the better position classifier the "
+    "CV reaches 0.4047. A thermometer on every column overfits (0.414), 32 bins are worse than 16, and a separate "
+    "goalkeeper copy of the age and money terms adds nothing, because the goalkeeper x attribute interactions already "
+    "carry the keeper formula."
 ))
 cells.append(md(
     "### Feature Scaling\n\n"
@@ -429,12 +448,16 @@ cells.append(code(
     "fig, ax = plt.subplots(figsize=(8, 5))\n"
     "ax.hist(y_tr, bins=np.arange(46.5, 92.5), color=CFG.SCRATCH)\n"
     "ax.set_xlabel('overall rating'); ax.set_ylabel('players'); ax.set_title('Target distribution (training split)')\n"
-    "fig.tight_layout(); fig.savefig(CFG.FIG_DIR / 'target_distribution.png'); plt.show()"
+    "fig.tight_layout(); fig.savefig(CFG.FIG_DIR / 'target_distribution.png'); plt.show()\n"
+    "print('integer target:', bool(np.all(y_all == np.round(y_all))))\n"
+    "cv_table(['r2_sm_C1', 'r2_round'])"
 ))
 cells.append(md(
     "#### Insights\n\n"
     "> The rating is unimodal and roughly symmetric around 66, with thin tails towards 47 and 91. No resampling is "
-    "needed, and the squared loss of linear regression matches the RMSE metric directly."
+    "needed, and the squared loss of linear regression matches the RMSE metric directly. Every rating is an integer, "
+    "but rounding the predictions raises CV RMSE from 0.409 to 0.472: the residual (about 0.4) is too large for "
+    "rounding to land on the right integer often enough, so predictions stay continuous."
 ))
 cells.append(md(
     "## Format Data\n\n"
@@ -539,10 +562,11 @@ cells.append(code(
 ))
 cells.append(md(
     "#### Insights\n\n"
-    "> Gradient descent reaches the normal equation solution: the L2 weights agree to the printed tolerance and the "
-    "validation errors are the same. The interaction features cut RMSE to roughly a third of the plain linear "
-    "model (1.19 to 0.41). L1 sets a small share of the weights to exactly zero and gives the lowest error, but the "
-    "differences between the penalties on one split are only in the fourth decimal."
+    "> Gradient descent reaches the normal equation solution: at this tolerance (1e-7) the L2 weights differ by less "
+    "than 0.01 in standardized units and the validation errors agree to four decimals. The submitted models run to "
+    "tolerance 1e-9, where the test predictions agree within 2e-5. The interaction features cut RMSE to roughly a "
+    "third of the plain linear model (1.19 to 0.41). L1 sets about 10% of the weights to exactly zero and gives the "
+    "lowest error, but the differences between the penalties on one split are only in the fourth decimal."
 ))
 cells.append(md("## Model Evaluation\n\nThis part compares the validation results of all models."))
 cells.append(code(
@@ -594,14 +618,15 @@ cells.append(md(
     "> The search moved RMSE from 1.70 (plain linear model) to about 0.41 in four big steps: log money (1.41), "
     "cleaning together (1.33), position x attribute interactions (0.58), and model-based imputation of numeric "
     "columns and positions (0.42). Smaller steps (skill-only interactions, squares, age one-hot, money interactions) "
-    "brought it to about 0.409.\n\n"
-    "> The first submission uses L1, which has the best CV. The second uses the same features with L2. It is slightly "
-    "worse in paired folds but keeps every weight, so it is less sensitive if a test player relies on an attribute "
-    "that L1 dropped. Both train-validation gaps are small (about 0.015 RMSE) and the fold standard deviation is "
-    "about 0.006, so the public and private leaderboards should agree.\n\n"
-    "> The search stopped when the last cycles (penalty strength, money crosses, level and reputation encodings, "
-    "12 positions, PCA) gave no gain beyond two paired standard errors, and none came close to the fold noise of "
-    "about 0.006."
+    "brought it to 0.4094 in round 1. Round 2 started from an error analysis and added the thermometer on the key "
+    "columns, separate slopes for imputed money, and foot and build in the from-scratch position classifier, reaching "
+    "0.4047, a paired gain of 0.0047 (four times the two-standard-error threshold).\n\n"
+    "> The first submission uses L1, which has the best CV. The second uses the same features with L2. It is worse in "
+    "paired folds by 0.0007 but keeps every weight, so it is less sensitive if a test player relies on an attribute "
+    "that L1 dropped. Both train-validation gaps are small (about 0.018 to 0.019 RMSE) and the fold standard deviation "
+    "is about 0.006, so the public and private leaderboards should agree.\n\n"
+    "> The search stopped when eleven experiments in a row (bin counts, penalty strength, reputation terms, imputed "
+    "slopes for all columns, goalkeeper thermometer, ablations) gave no gain beyond two paired standard errors."
 ))
 
 # ---------------------------------------------------------------------------
@@ -734,7 +759,7 @@ cells.append(code(
 ))
 cells.append(md(
     "#### Insights\n\n"
-    "> The error is spread evenly. Every position group has an RMSE between about 0.35 and 0.46, and every league "
+    "> The error is spread evenly. Every position group has an RMSE between about 0.34 and 0.46, and every league "
     "level between about 0.35 and 0.42, so the model does not depend on one position or league, which is what the "
     "competition asks for. The hardest rows are players with a missing position (RMSE about 0.57), where even the "
     "soft imputation has to guess the formula, followed by goalkeepers and wingers. 98% of the residuals lie within "
@@ -744,7 +769,7 @@ cells.append(md(
     "add weight on standing tackles, and strikers on finishing.\n\n"
     "> Test predictions have the same mean and spread as the training target, and only a handful touch the clip "
     "bounds. Together with the small feature shift (maximum KS 0.025), this suggests the private leaderboard RMSE "
-    "should stay close to the cross-validation estimate of about 0.41."
+    "should stay close to the cross-validation estimate of about 0.405."
 ))
 
 write_notebook(cells, OUT)

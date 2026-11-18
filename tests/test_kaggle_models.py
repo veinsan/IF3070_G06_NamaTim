@@ -7,7 +7,7 @@ from sklearn.naive_bayes import GaussianNB
 from sklearn.preprocessing import StandardScaler
 from sklearn.tree import DecisionTreeClassifier
 
-from src.kaggle.models import C45Tree, LinearRegressionGD, LogisticRegressionGD, NaiveBayes
+from src.kaggle.models import C45Tree, LinearRegressionGD, LogisticRegressionGD, NaiveBayes, SoftmaxRegressionGD
 
 
 @pytest.fixture(scope="module")
@@ -146,3 +146,14 @@ def test_save_load_linreg(tmp_path, reg_data):
     m = LinearRegressionGD(penalty="l2", alpha=0.1).fit(X, y)
     m.save(tmp_path / "lr.pkl")
     assert np.allclose(LinearRegressionGD.load(tmp_path / "lr.pkl").predict(X), m.predict(X))
+
+
+def test_softmax_matches_sklearn_multinomial(tmp_path):
+    X, y = make_classification(n_samples=600, n_features=6, n_informative=4, n_classes=3, random_state=0)
+    X = StandardScaler().fit_transform(X)
+    m = SoftmaxRegressionGD(alpha=1 / (1.0 * len(y)), n_iter=20000, tol=1e-9).fit(X, y)
+    sk = LogisticRegression(C=1.0, max_iter=20000, tol=1e-10).fit(X, y)
+    assert np.abs(m.predict_proba(X) - sk.predict_proba(X)).max() < 1e-4
+    assert np.allclose(m.predict_proba(X).sum(1), 1.0)
+    m.save(tmp_path / "sm.pkl")
+    assert np.allclose(SoftmaxRegressionGD.load(tmp_path / "sm.pkl").predict_proba(X), m.predict_proba(X))
