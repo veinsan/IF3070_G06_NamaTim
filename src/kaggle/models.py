@@ -140,6 +140,58 @@ class LogisticRegressionGD(_GDLinearBase):
         return self.classes_[(self.predict_proba(X)[:, 1] >= 0.5).astype(int)]
 
 
+class SoftmaxRegressionGD(SaveLoadMixin):
+    """Multinomial logistic (softmax) regression with an L2 penalty, bias not penalized. Expects scaled X.
+
+    Objective: mean cross-entropy + alpha/2 * ||W||^2. Batch gradient descent with Nesterov momentum and
+    gradient-based adaptive restart (same sources as _GDLinearBase). Step 1/L with L = ||[X, 1]||_2^2 / (2n) + alpha,
+    since the Hessian of the softmax cross-entropy is bounded by 1/2 times the identity per sample
+    (Bohning, "Multinomial logistic regression algorithm", Ann. Inst. Stat. Math. 1992).
+    alpha = 1 / (C * n) gives the same optimum as scikit-learn LogisticRegression(C=C).
+    """
+
+    def __init__(self, alpha=1e-4, n_iter=5000, tol=1e-7):
+        self.alpha, self.n_iter, self.tol = alpha, n_iter, tol
+
+    @staticmethod
+    def _softmax(Z):
+        Z = Z - Z.max(1, keepdims=True)
+        E = np.exp(Z)
+        return E / E.sum(1, keepdims=True)
+
+    def fit(self, X, y):
+        X = np.asarray(X, float)
+        self.classes_, yi = np.unique(y, return_inverse=True)
+        n, d = X.shape
+        K = len(self.classes_)
+        Y = np.eye(K)[yi]
+        a = float(self.alpha)
+        lr = 1.0 / (0.5 * np.linalg.norm(np.column_stack([X, np.ones(n)]), 2) ** 2 / n + a)
+        W, b = np.zeros((d, K)), np.log(Y.mean(0) + 1e-12)
+        W_prev, b_prev, t = W.copy(), b.copy(), 1.0
+        for it in range(self.n_iter):
+            t_new = (1 + math.sqrt(1 + 4 * t * t)) / 2
+            beta = (t - 1) / t_new
+            vW, vb = W + beta * (W - W_prev), b + beta * (b - b_prev)
+            R = self._softmax(X @ vW + vb) - Y
+            W_new = vW - lr * (X.T @ R / n + a * vW)
+            b_new = vb - lr * R.mean(0)
+            if np.sum((vW - W_new) * (W_new - W)) + (vb - b_new) @ (b_new - b) > 0:
+                t_new = 1.0
+            step = max(np.abs(W_new - W).max(), np.abs(b_new - b).max())
+            W_prev, b_prev, W, b, t = W, b, W_new, b_new, t_new
+            if step < self.tol:
+                break
+        self.coef_, self.intercept_, self.n_iter_ = W, b, it + 1
+        return self
+
+    def predict_proba(self, X):
+        return self._softmax(np.asarray(X, float) @ self.coef_ + self.intercept_)
+
+    def predict(self, X):
+        return self.classes_[self.predict_proba(X).argmax(1)]
+
+
 class LinearRegressionGD(_GDLinearBase):
     """Linear regression, loss = mean squared error / 2, penalty None, l2, or l1. Expects standardized X.
 

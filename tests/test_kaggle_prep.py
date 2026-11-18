@@ -18,6 +18,8 @@ def test_auc_matches_sklearn():
 
 @needs_data
 @pytest.mark.parametrize("cfg", [dict(), dict(bins=32, bins_mode="thermo", pairs_topk=10), dict(pca=10),
+                                 dict(bins=32, bins_mode="thermo", bins_min_unique=10, split_by="indeks_google",
+                                      split_what="thermo", pairs_score=5),
                                  dict(impute="none", nan_ind=False, bins=10, bins_only=True, bins_mode="ordinal")])
 def test_cls_prep_fit_on_train_only(cfg):
     df = pd.read_csv(DATA["cls"] / "train.csv", dtype={"id": str})
@@ -33,7 +35,9 @@ def test_cls_prep_fit_on_train_only(cfg):
 
 
 @needs_data
-@pytest.mark.parametrize("cfg", [dict(), dict(inter="pos"), dict(pos_impute="centroid", inter="gk", pos_mode="group")])
+@pytest.mark.parametrize("cfg", [dict(), dict(inter="pos"), dict(pos_impute="centroid", inter="gk", pos_mode="group"),
+                                 dict(pos_impute="soft", pos_clf="scratch", pos_feats="attrs_cat", inter="pos", pos_mode="group",
+                                      impute="linear", thermo=("reaksi", "nilai_pasar"), money_nan_x=True, final_scale=True)])
 def test_reg_prep_unseen_category_and_nan(cfg):
     df = pd.read_csv(DATA["reg"] / "train.csv", dtype={"id": str}).drop(columns="target")
     p = RegPrep(**cfg).fit(df.iloc[:5000])

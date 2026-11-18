@@ -24,13 +24,19 @@ REG_PREP = dict(
     + tuple((m, "usia") for m in _MONEY) + tuple((m, "level_liga") for m in _MONEY) + tuple((m, m) for m in _MONEY)
     + tuple((m, "potensi") for m in _MONEY)
     + (("nilai_pasar", "gaji"), ("nilai_pasar", "klausul_pelepasan"), ("gaji", "klausul_pelepasan")),
+    # round 2: from-scratch softmax position imputer (also uses foot and body build), thermometer 16 on the key
+    # columns, separate slopes for imputed money
+    pos_clf="scratch", pos_feats="attrs_cat", thermo=("reaksi", "potensi", "ketenangan", "usia") + _MONEY,
+    thermo_bins=16, money_nan_x=True,
 )
 
+# round 2: thermometer for every column with > 10 distinct values, plus a second thermometer copy for indeks_google = 1
+CLS_PREP = dict(bins=32, bins_mode="thermo", bins_min_unique=10, split_by="indeks_google", split_what="thermo")
+
 FINAL = {
-    "classification_1": dict(prep=dict(bins=32, bins_mode="thermo", pairs_topk=15),
+    "classification_1": dict(prep=CLS_PREP, model=dict(penalty="l2", alpha=3e-3, n_iter=20000)),
+    "classification_2": dict(prep=dict(CLS_PREP, pairs_score=30, pairs_alpha=3e-3),
                              model=dict(penalty="l2", alpha=3e-3, n_iter=20000)),
-    "classification_2": dict(prep=dict(bins=32, bins_mode="thermo"),
-                             model=dict(penalty="l2", alpha=2e-3, n_iter=20000)),
     "regression_1": dict(prep=REG_PREP, model=dict(penalty="l1", alpha=1e-4, n_iter=60000, tol=1e-9)),
     "regression_2": dict(prep=REG_PREP, model=dict(penalty="l2", alpha=1e-5, n_iter=60000, tol=1e-9)),
 }

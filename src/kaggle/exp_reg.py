@@ -17,12 +17,13 @@ def load():
     return tr.drop(columns=["target"]), tr["target"].values.astype(float)
 
 
-def make_fp(prep_cfg, kw, clip=True):
+def make_fp(prep_cfg, kw, clip=True, rnd=False):
     def fp(dtr, ytr, dfs):
         prep = RegPrep(**prep_cfg).fit(dtr, ytr)
         m = LinearRegressionGD(**kw).fit(prep.transform(dtr), ytr)
         out = [m.predict(prep.transform(d)) for d in dfs]
-        return [np.clip(p, Y_MIN, Y_MAX) for p in out] if clip else out
+        out = [np.clip(p, Y_MIN, Y_MAX) for p in out] if clip else out
+        return [np.round(p) for p in out] if rnd else out
     return fp
 
 
@@ -56,6 +57,12 @@ MP = tuple((m, "potensi") for m in MONEY)
 G6 = dict(G5, poly=G5["poly"] + MP)
 
 G7 = dict(G6, poly=G6["poly"] + (("nilai_pasar", "gaji"), ("nilai_pasar", "klausul_pelepasan"), ("gaji", "klausul_pelepasan")))
+
+# Round 2: reference is b6_money_cross (G7 + L1 1e-4, tol 1e-7), same configuration as final_reg_1
+SM = dict(G7, pos_clf="scratch")
+TK = ("reaksi", "potensi", "ketenangan", "usia") + MONEY
+T16 = dict(SM, thermo=TK, thermo_bins=16, money_nan_x=True)  # round 2 combination base
+TP = dict(T16, pos_feats="attrs_cat")  # round 2 best
 
 GROUPS = {
     "base": [
@@ -143,6 +150,60 @@ GROUPS = {
         ("mc_l1_2e-4", "L1 2e-4 on the money-cross base", G7, L1(2e-4)),
         ("final_reg_1", "submission 1: money-cross base, L1 1e-4, converged (tol 1e-9)", G7, dict(penalty="l1", alpha=1e-4, n_iter=60000, tol=1e-9)),
         ("final_reg_2", "submission 2: same features, L2 1e-5, converged (tol 1e-9)", G7, dict(penalty="l2", alpha=1e-5, n_iter=60000, tol=1e-9)),
+    ],
+    "r2_pos": [
+        ("r2_sm_C1", "from-scratch softmax position imputer instead of sklearn (Q-04), same C", SM, L1(1e-4)),
+        ("r2_sm_C0.3", "stronger classifier L2: smoother position probabilities", dict(SM, pos_C=0.3), L1(1e-4)),
+        ("r2_sm_C3", "weaker classifier L2", dict(SM, pos_C=3.0), L1(1e-4)),
+        ("r2_sm_C10", "much weaker classifier L2", dict(SM, pos_C=10.0), L1(1e-4)),
+    ],
+    # reference from here on: r2_sm_C1 (from-scratch imputer is mandatory)
+    "r2_posfeat": [
+        ("r2_pf_attrs_cat", "position classifier + left foot and body build (screen: NaN-row RMSE 0.598 -> 0.594)",
+         dict(SM, pos_feats="attrs_cat"), L1(1e-4)),
+        ("r2_pf_all", "position classifier on every numeric column incl. money and level", dict(SM, pos_feats="all"), L1(1e-4)),
+        ("r2_pf_all_cat", "every numeric column + foot + build", dict(SM, pos_feats="all_cat"), L1(1e-4)),
+    ],
+    "r2_comb": [
+        ("r2_t16_nanx", "thermometer 16 on key columns + imputed-money slopes", T16, L1(1e-4)),
+        ("r2_t8_nanx", "8 bins", dict(T16, thermo_bins=8), L1(1e-4)),
+        ("r2_t32_nanx", "32 bins", dict(T16, thermo_bins=32), L1(1e-4)),
+        ("r2_t16all_nanx", "thermometer 16 on every numeric column", dict(T16, thermo=None), L1(1e-4)),
+        ("r2_t16_nanx_l1_3e-4", "more L1 (more thermometer columns to shrink)", T16, L1(3e-4)),
+    ],
+    "r2_comb2": [
+        ("r2_t16_nanx_pf", "+ position classifier with foot and build", dict(T16, pos_feats="attrs_cat"), L1(1e-4)),
+        ("r2_t16_nanall", "imputed-value slopes for every imputed column (GK attributes, size, pace too)", dict(T16, money_nan_x="all"), L1(1e-4)),
+        ("r2_t12_nanx", "12 bins", dict(T16, thermo_bins=12), L1(1e-4)),
+        ("r2_t16plus_nanx", "thermometer also on the top skill attributes", dict(T16, thermo=TK + ("umpan_pendek", "kontrol_bola", "skill_dribel", "visi", "posisi_mental")), L1(1e-4)),
+    ],
+    "r2_tp": [
+        ("r2_tp_l2_1e-5", "best features with L2 1e-5 (submission 2 family)", TP, L2(1e-5)),
+        ("r2_tp_l1_5e-5", "weaker L1", TP, L1(5e-5)),
+        ("r2_tp_rep", "reputation x potensi and x reaksi: the reputation bonus depends on the base rating",
+         dict(TP, poly=TP["poly"] + (("reputasi_internasional", "potensi"), ("reputasi_internasional", "reaksi"))), L1(1e-4)),
+        ("r2_tp_noage", "drop age one-hot (age thermometer covers it)", dict(TP, age_mode="none"), L1(1e-4)),
+        ("r2_tp_nanthr", "imputed money also gets its own thermometer weights", dict(TP, nan_x_thr=True), L1(1e-4)),
+    ],
+    "r2_tp2": [
+        ("r2_tp_nomoneythr", "ablation: thermometer without the money columns", dict(TP, thermo=("reaksi", "potensi", "ketenangan", "usia")), L1(1e-4)),
+        ("r2_tp_l1_2e-4", "L1 2e-4", TP, L1(2e-4)),
+        ("r2_tp_gkthr", "goalkeepers get their own thermometer shapes (separate keeper curve)", dict(TP, gk_x=("thr_",)), L1(1e-4)),
+    ],
+    "r2_final": [
+        ("r2_final_reg_1", "round 2 submission 1: TP, L1 1e-4, converged (n_iter 60000, tol 1e-9)", TP,
+         dict(penalty="l1", alpha=1e-4, n_iter=60000, tol=1e-9)),
+        ("r2_final_reg_2", "round 2 submission 2: TP, L2 1e-5, converged (n_iter 60000, tol 1e-9)", TP,
+         dict(penalty="l2", alpha=1e-5, n_iter=60000, tol=1e-9)),
+    ],
+    "r2_feat": [
+        ("r2_money_nanx", "separate slopes for imputed money (indicator x money terms): imputed money is a weak proxy",
+         dict(SM, money_nan_x=True), L1(1e-4)),
+        ("r2_thermo_key16", "thermometer 16 on reaksi, potensi, ketenangan, usia, money (top-end underprediction)",
+         dict(SM, thermo=("reaksi", "potensi", "ketenangan", "usia") + MONEY, thermo_bins=16), L1(1e-4)),
+        ("r2_gk_full", "goalkeepers get their own age, money and square terms (separate keeper formula)",
+         dict(SM, gk_x=("age=",) + tuple(f"{m}*" for m in MONEY) + ("reaksi*", "potensi*", "ketenangan*", "usia*")), L1(1e-4)),
+        ("r2_round", "round predictions to the integer target", SM, L1(1e-4), True, True),
     ],
 }
 

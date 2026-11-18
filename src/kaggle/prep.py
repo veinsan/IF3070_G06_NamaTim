@@ -6,6 +6,8 @@ from sklearn.decomposition import PCA
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import SplineTransformer
 
+from src.kaggle.models import SoftmaxRegressionGD
+
 SENTINEL_COLS = ["usia_domain", "durasi_registrasi_domain"]
 
 
@@ -28,6 +30,11 @@ class ClsPrep:
       impute    'median' or 'none' (keep NaN, for C4.5 and Naive Bayes)
       bins      >0 appends one-hot quantile-bin indicators (train quantiles) for columns with more
                 than bins distinct values; 'bins_mode' = 'onehot', 'thermo' (x > q_i), or 'ordinal' (bin index, for NB)
+      bins_min_unique  columns with more distinct values than this get bins (None = bins). A low value also gives
+                low-cardinality counts a shape (quantile edges collapse to their distinct values)
+      pairs_score  >0: keep this many pairwise products ranked by a score test on the residuals of the model
+                without pairs (L2 alpha pairs_alpha), instead of all pairs of the top-k univariate columns
+      bins_edges 'quantile' (train quantiles) or 'uniform' (equal width between train min and max, after log)
       bins_only drop the raw numeric columns and keep only the bins
       drop      list of columns to drop
       keep      list of columns to keep (feature selection), None = all
@@ -35,7 +42,7 @@ class ClsPrep:
     """
 
     DEFAULT = dict(sentinel="nan", nan_ind=True, log=True, log_skew=1.0, clip=0.0, scale=True, impute="median",
-                   bins=0, bins_mode="onehot", bins_only=False, spline=0, spline_min_unique=10, drop=(), keep=None, pca=None, inter=(), pairs_topk=0, split_by=None, select_topk=0, seed=42)
+                   bins=0, bins_mode="onehot", bins_only=False, bins_min_unique=None, bins_edges="quantile", spline=0, spline_min_unique=10, drop=(), keep=None, pca=None, inter=(), pairs_topk=0, pairs_score=0, pairs_alpha=3e-3, split_by=None, split_what="raw", select_topk=0, seed=42)
 
     def __init__(self, **cfg):
         self.cfg = {**self.DEFAULT, **cfg}
@@ -75,8 +82,11 @@ class ClsPrep:
         if c["bins"]:
             self.edges_ = {}
             for k in self.cols_:
-                if X[k].nunique() > c["bins"]:
-                    e = np.unique(np.nanquantile(X[k], np.linspace(0, 1, c["bins"] + 1)[1:-1]))
+                if X[k].nunique() > (c["bins"] if c["bins_min_unique"] is None else c["bins_min_unique"]):
+                    if c["bins_edges"] == "uniform":
+                        e = np.unique(np.linspace(np.nanmin(X[k]), np.nanmax(X[k]), c["bins"] + 1)[1:-1])
+                    else:
+                        e = np.unique(np.nanquantile(X[k], np.linspace(0, 1, c["bins"] + 1)[1:-1]))
                     self.edges_[k] = e
         if c["impute"] == "median":
             X = X.fillna(self.median_)
@@ -88,6 +98,8 @@ class ClsPrep:
             auc = {k: abs(_auc(y, Z[k].values) - 0.5) for k in self.cols_}
             top = sorted(auc, key=auc.get, reverse=True)[:c["pairs_topk"]]
             self.pairs_ = [(a, b) for i, a in enumerate(top) for b in top[i + 1:]]
+        if c["pairs_score"]:
+            self.pairs_ = self._score_pairs(df, y, X)
         if c["spline"]:
             # cubic B-spline basis with quantile knots, fitted on train only (GAM-style LR features)
             self.spl_cols_ = [k for k in self.cols_ if X[k].nunique() > c["spline_min_unique"]]
@@ -97,6 +109,29 @@ class ClsPrep:
         if c["pca"]:
             self.pca_ = PCA(n_components=c["pca"], random_state=c["seed"]).fit(self.transform(df))
         return self
+
+    def _score_pairs(self, df, y, X):
+        """Rank all pairwise products of the scaled raw columns by a score test on the residuals of the
+        model without pairs, keep the top pairs_score. Fitted on the training fold only.
+        FAST pair ranking, Lou, Caruana, Gehrke, Hooker, "Accurate Intelligible Models with Pairwise
+        Interactions", KDD 2013; the statistic is Rao's score test for adding one column to a logistic model."""
+        from src.kaggle.models import LogisticRegressionGD
+        c = self.cfg
+        self.pairs_, self.pca_ = [], None
+        base = LogisticRegressionGD(penalty="l2", alpha=c["pairs_alpha"], n_iter=20000).fit(self.transform(df), y)
+        p = base.predict_proba(self.transform(df))[:, 1]
+        r, w = y - p, p * (1 - p)
+        Z = ((X - self.mean_) / self.std_)[self.cols_].values
+        best = []
+        for i in range(len(self.cols_)):
+            V = Z[:, i:i + 1] * Z[:, i + 1:]
+            if V.shape[1] == 0:
+                continue
+            V = V - (w @ V) / w.sum()  # center with the model weights so the bias is not re-counted
+            stat = (r @ V) ** 2 / np.maximum(w @ (V * V), 1e-12)
+            best += [(stat[j], self.cols_[i], self.cols_[i + 1 + j]) for j in range(V.shape[1])]
+        best.sort(key=lambda t: -t[0])
+        return [(a, b) for _, a, b in best[:c["pairs_score"]]]
 
     def _finish(self, X):
         c = self.cfg
@@ -122,11 +157,20 @@ class ClsPrep:
             Z = (X[self.cols_] - self.mean_[self.cols_]) / self.std_[self.cols_]
             parts.append(np.column_stack([Z[a].values * Z[b].values for a, b in self.pairs_]))
             names += [f"{a}*{b}" for a, b in self.pairs_]
-        if c["split_by"]:
-            # flag x every scaled raw column: separate slopes for the two groups of the flag
-            Z = (X[self.cols_] - self.mean_[self.cols_]) / self.std_[self.cols_]
-            f = (X[c["split_by"]].values > 0.5).astype(float)[:, None]
-            parts.append(Z.values * f); names += [f"{c['split_by']}*{k}" for k in self.cols_]
+        flags = [c["split_by"]] if isinstance(c["split_by"], str) else list(c["split_by"] or [])
+        if flags and c["split_what"] != "raw":
+            M0, base = np.hstack(parts), list(names)
+        for flag in flags:
+            f = (X[flag].values > 0.5).astype(float)[:, None]
+            if c["split_what"] == "raw":
+                # flag x every scaled raw column: separate slopes for the two groups of the flag
+                Z = (X[self.cols_] - self.mean_[self.cols_]) / self.std_[self.cols_]
+                parts.append(Z.values * f); names += [f"{flag}*{k}" for k in self.cols_]
+            else:
+                # flag x the thermometer (or NaN-indicator) block: a separate shape per flag group
+                pre = "thr_" if c["split_what"] == "thermo" else "nan_"
+                idx = [i for i, nm in enumerate(base) if nm.startswith(pre)]
+                parts.append(M0[:, idx] * f); names += [f"{flag}*{base[i]}" for i in idx]
         if c["spline"]:
             parts.append(self.spl_.transform(X[self.spl_cols_].values)); names += [f"spl_{i}" for i in range(parts[-1].shape[1])]
         if not c["bins_only"]:
@@ -189,6 +233,14 @@ class RegPrep:
       pca           None, int, or float in (0, 1): PCA on the final matrix, fitted on train (needs final_scale)
       age_x         columns multiplied by the age one-hot (age-specific slopes), needs age_mode != 'none'
       rep_onehot    add one-hot indicators for reputasi_internasional 2..5 (nonlinear reputation bonus)
+      pos_clf       'sklearn' (LogisticRegression) or 'scratch' (SoftmaxRegressionGD) for 'clf' / 'soft'
+      pos_feats     classifier inputs: 'attrs' (numeric without money and level), 'all' (every numeric column),
+                    with suffix '_cat' also left-foot and body-build indicators
+      pos_C         inverse L2 strength of the position classifier (sklearn convention); pos_tol GD tolerance
+      thermo        numeric columns that get a thermometer code on thermo_bins train quantiles (None = all)
+      money_nan_x   add missing-indicator x every column built from a money column with NaN in train
+      nan_x_thr     money_nan_x also covers the thermometer columns of that money column
+      gk_x          name prefixes of columns (for example 'age=', 'nilai_pasar*') copied once more for goalkeepers
       final_scale   standardize every column of the final matrix (one-hots and interactions too) with
                     train mean and std, which also conditions gradient descent better
     Numeric NaN is imputed with the train median before scaling.
@@ -197,7 +249,8 @@ class RegPrep:
     DEFAULT = dict(round_level=True, level_mode="num", log_money=True, nan_ind=True, body_split=True,
                    pos_impute="gk", pos_mode="pos", inter="none", inter_cols=None, poly=(), drop=(), gk_thr=40.0,
                    final_scale=False, impute="median", rep_onehot=False, age_mode="none", age_lo=17, age_hi=33,
-                   age_x=(), pca=None)
+                   age_x=(), pca=None, pos_clf="sklearn", pos_C=1.0, pos_tol=1e-6, pos_feats="attrs",
+                   thermo=(), thermo_bins=16, money_nan_x=False, nan_x_thr=False, gk_x=())
 
     def __init__(self, **cfg):
         self.cfg = {**self.DEFAULT, **cfg}
@@ -241,13 +294,26 @@ class RegPrep:
             self.centroids_ = Z[known].groupby(X.loc[known, "posisi_utama"]).mean()
         F = self._numeric_frame(X)
         self.mean_, self.std_ = F.mean(), F.std().replace(0, 1.0)
+        # thermo=None means every numeric column with more distinct values than bins
+        self.thermo_cols_ = list(c["thermo"]) if c["thermo"] is not None else [k for k in self.num_ if X[k].nunique() > c["thermo_bins"]]
+        self.thermo_edges_ = {k: np.unique(np.quantile(F[k], np.linspace(0, 1, c["thermo_bins"] + 1)[1:-1]))
+                              for k in self.thermo_cols_}
+        # money_nan_x=True: money columns with NaN; 'all': every numeric column with NaN in train
+        self.money_nan_ = [k for k in (self.num_ if c["money_nan_x"] == "all" else MONEY) if X[k].isna().any()]
         self.pos_clf_ = None
         if c["pos_impute"] in ("clf", "soft"):
             self.clf_attrs_ = [k for k in self.num_ if k not in MONEY + ["level_liga"]]
+            if c["pos_feats"].startswith("all"):
+                self.clf_attrs_ = list(self.num_)
             lab = self._pos_label(X["posisi_utama"])
             known = lab.notna().values
-            Z = ((F[self.clf_attrs_] - self.mean_[self.clf_attrs_]) / self.std_[self.clf_attrs_]).values
-            self.pos_clf_ = LogisticRegression(C=1.0, max_iter=3000).fit(Z[known], lab[known].values)
+            Z = self._clf_matrix(X, F)
+            if c["pos_clf"] == "sklearn":
+                self.pos_clf_ = LogisticRegression(C=c["pos_C"], max_iter=3000).fit(Z[known], lab[known].values)
+            else:
+                # from-scratch softmax regression (NumPy only), alpha = 1 / (C n) matches sklearn's C
+                self.pos_clf_ = SoftmaxRegressionGD(alpha=1.0 / (c["pos_C"] * known.sum()), n_iter=20000,
+                                                    tol=c["pos_tol"]).fit(Z[known], lab[known].values)
         self.levels_ = {k: sorted(v.unique().tolist()) for k, v in self._cat_frame(X, F).items()}
         self.fmu_ = None
         if c["final_scale"]:
@@ -291,12 +357,22 @@ class RegPrep:
     def _pos_label(self, pos):
         return pos.map(POS_GROUP) if self.cfg["pos_mode"] == "group" else pos
 
+    def _clf_matrix(self, X, F):
+        """Inputs of the position classifier: standardized numeric columns, plus left-foot and build
+        indicators when pos_feats ends with '_cat' (left/right and body build differ by position)."""
+        Z = ((F[self.clf_attrs_] - self.mean_[self.clf_attrs_]) / self.std_[self.clf_attrs_]).values
+        if not self.cfg["pos_feats"].endswith("_cat"):
+            return Z
+        build = X["tipe_badan"].fillna("NaN").str.split(" ").str[0]
+        extra = [(X["kaki_dominan"] == "Kiri").values] + [(build == b).values for b in ("Kekar", "Kurus", "Unik")]
+        return np.column_stack([Z] + [e.astype(float) for e in extra])
+
     def _pos_proba(self, X, F):
         """Position probabilities for rows with a missing position (None when no classifier)."""
         miss = X["posisi_utama"].isna().values
         if self.pos_clf_ is None or not miss.any():
             return miss, None
-        Z = ((F[self.clf_attrs_] - self.mean_[self.clf_attrs_]) / self.std_[self.clf_attrs_]).values[miss]
+        Z = self._clf_matrix(X, F)[miss]
         return miss, self.pos_clf_.predict_proba(Z)
 
     def _cat_frame(self, X, F=None):
@@ -359,6 +435,26 @@ class RegPrep:
                 parts.append(A * Z["potensi"].values[:, None]); names += [f"pot*age={a}" for a in ages]
             for col in c["age_x"]:
                 parts.append(A * Z[col].values[:, None]); names += [f"{col}*age={a}" for a in ages]
+        if self.thermo_cols_:
+            # thermometer code x >= q_i on train quantiles (flexible shape per column, L1/L2 smooth it)
+            for col in self.thermo_cols_:
+                e = self.thermo_edges_[col]
+                parts.append((F[col].values[:, None] >= e[None, :]).astype(float)); names += [f"thr_{col}_{i}" for i in range(len(e))]
+        if c["money_nan_x"]:
+            # separate slopes for imputed money: missing-indicator x every column built from that money column
+            M0, base = np.hstack(parts), list(names)
+            for k in self.money_nan_:
+                miss = X[k].isna().values.astype(float)[:, None]
+                idx = [i for i, nm in enumerate(base) if nm == k or k in nm.split("*")
+                       or (c["nan_x_thr"] and nm.startswith(f"thr_{k}_"))]
+                parts.append(M0[:, idx] * miss); names += [f"nan_{k}x{base[i]}" for i in idx]
+        if c["gk_x"]:
+            # goalkeepers get their own copy of the listed non-interaction terms (a separate keeper formula)
+            oh, lv = onehots["pos"]
+            g = oh[:, lv.index("GK")][:, None]
+            M0 = np.hstack(parts)
+            idx = [i for i, nm in enumerate(names) if any(nm.startswith(pfx) for pfx in c["gk_x"])]
+            parts.append(M0[:, idx] * g); names += [f"GK*{names[i]}" for i in idx]
         self.names_ = names
         M = np.hstack(parts)
         if getattr(self, "fmu_", None) is not None:

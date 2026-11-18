@@ -125,3 +125,122 @@ Convergence check on the full training set showed that 3,000 iterations stopped 
 | `classification_2.csv` | LR L2 alpha 2e-3, thermometer 32 bins, purely additive (no interactions) | 0.98754 | 0.0013 | +0.0054 | best additive model: fewer parameters, smaller gap, a hedge if test URLs combine features differently |
 
 Paired difference (1 − 2): +0.00052, with 2 SE 0.00045.
+
+## Round 2
+
+Same 15 folds as round 1. A change is real only when the paired difference exceeds 2 SE. Reference at the start: `final_cls_1` (0.98806).
+
+### R2 error analysis (OOF, seed 0, best round 1 model)
+
+- OOF AUC 0.9883, log loss 0.136. Log loss splits almost evenly between `indeks_google = 1` (52%, within-segment AUC 0.977) and `= 0` (48%, AUC 0.963). No single NaN column or the `usia_domain` sentinel has a clearly worse loss (0.13 to 0.16).
+- 19 of the 20 worst rows are confident mistakes that go against `indeks_google` (phishing rows with `indeks_google = 0`, legitimate rows with `indeks_google = 1`; the flag has a phishing rate of 0.83 when 1 and 0.12 when 0), with p below 0.02 or above 0.98. A per-feature model cannot fix these without hurting the many rows that follow the usual pattern.
+- A gap in the preprocessing: thermometer bins were only built for columns with more than 32 distinct values. 24 count columns with 3 to 32 values (`peringkat_halaman`, `jumlah_titik`, `jumlah_garis_miring`, `jumlah_css_eksternal`, ...) entered the model as a single linear term. With `bins = 10` in round 1 the columns with 11 to 32 values did have bins, so moving to 32 bins silently removed their shape.
+
+### R2 cycle 1: shapes for low-cardinality columns (`bins_min_unique`)
+
+Hypothesis: count columns with few distinct values have nonmonotone effects. Quantile edges collapse to the distinct values, so the thermometer becomes one step per level.
+
+| Run | CV | paired vs `final_cls_1` | gap | Decision |
+| --- | --- | --- | --- | --- |
+| thermo32 + pairs15, bins for columns with > 2 distinct values | 0.98861 | +0.00055 ± 0.00010 * | +0.0063 | real gain |
+| same, columns with > 10 distinct values | **0.98863** | +0.00058 ± 0.00011 * | +0.0062 | new reference (`r2_thp15_mu10`) |
+| additive thermo32, > 2 distinct values, alpha 2e-3 | 0.98827 | +0.00073 ± 0.00012 * vs `final_cls_2` | +0.0055 | real gain for the additive model |
+
+Std and gap are unchanged, so the gain is not bought with variance.
+
+### R2 cycle 2: pairs chosen by a score test (GA2M FAST)
+
+Hypothesis: the top-15 univariate columns are not the columns that interact. Rank every one of the 3,240 pairwise products by Rao's score test on the residuals of the model without pairs (Lou et al., KDD 2013), all inside the training fold.
+
+| Run | CV | paired vs `r2_thp15_mu10` | gap | Decision |
+| --- | --- | --- | --- | --- |
+| 30 score-test pairs | 0.98893 | +0.00029 ± 0.00058 | +0.0060 | not significant |
+| 60 score-test pairs | 0.98901 | +0.00038 ± 0.00061 | +0.0065 | not significant |
+| 105 score-test pairs | 0.98888 | +0.00025 ± 0.00072 | +0.0074 | not significant |
+| 200 score-test pairs, alpha 5e-3 | 0.98835 | -0.00029 ± 0.00065 | +0.0083 | worse, larger gap |
+
+The mean moves up, but the paired differences vary much more across folds than in cycle 1: the selected pairs change from fold to fold. Rejected under the 2 SE rule.
+
+### R2 cycle 3: retuning on the new base
+
+Paired against `r2_thp15_mu10` (0.98863):
+
+| Run | CV | paired | gap | Decision |
+| --- | --- | --- | --- | --- |
+| alpha 2e-3 | 0.98854 | -0.00010 ± 0.00006 - | +0.0069 | worse |
+| alpha 5e-3 | 0.98865 | +0.00001 ± 0.00008 | +0.0054 | noise |
+| 24 bins | 0.98840 | -0.00024 ± 0.00012 - | +0.0060 | worse |
+| 48 bins | 0.98869 | +0.00006 ± 0.00011 | +0.0066 | noise |
+| top-20 pairs, alpha 4e-3 | 0.98834 | -0.00029 ± 0.00029 | +0.0069 | noise / worse |
+| uniform-width edges | 0.98863 | -0.00000 ± 0.00018 | +0.0063 | noise. Quantile and uniform edges give the same fit |
+| elastic net, l1_ratio 0.2 | 0.98844 | -0.00019 ± 0.00019 | +0.0047 | noise. Sparse jumps do not help |
+| additive thermo, > 10 distinct values, alpha 3e-3 | 0.98830 | +0.00003 ± 0.00008 vs `r2_th_mu2` | +0.0048 | same as `r2_th_mu2` |
+
+The optimum is flat: 32 bins, alpha 3e-3 to 5e-3, top-15 pairs.
+
+### R2 cycle 4: near-duplicates (data check, no run)
+
+Round 1 found 28 near-duplicate rows in the URL block. A clearly different variant is the page-content block (`jumlah_hyperlink` to `anchor_aman`) or all columns but three. Both have zero repeated rows, because the continuous columns are jittered. Nothing to exploit, so the direction is closed.
+
+### R2 cycle 5: interactions with `indeks_google` (bin x flag, NaN x flag)
+
+Round 1 tested flag x raw slopes (noise). The error analysis shows the worst mistakes go against the flag, so the variant here gives each thermometer column a second copy for `indeks_google = 1`, a separate shape per group.
+
+| Run | CV | paired vs `r2_thp15_mu10` | gap | Decision |
+| --- | --- | --- | --- | --- |
+| flag x thermometer block, alpha 3e-3 | 0.98884 | +0.00020 ± 0.00017 * | +0.0071 | borderline, see confirmation below |
+| same, alpha 1e-2 | 0.98868 | +0.00004 ± 0.00022 | +0.0050 | noise |
+| flag x NaN indicators | 0.98861 | -0.00002 ± 0.00002 | +0.0062 | noise. Missingness carries no signal in either group |
+
+Confirmation at other penalties (same 15 folds):
+
+| Run | CV | paired vs alpha-matched base | gap |
+| --- | --- | --- | --- |
+| flag x thermometer + pairs15, alpha 2e-3 | 0.98865 | +0.00002 ± 0.00020 vs `r2_thp15_mu10` | +0.0080 |
+| flag x thermometer + pairs15, alpha 5e-3 | **0.98890** | +0.00025 ± 0.00017 * vs `r2_thp15_mu10_a5e-3` | +0.0062 |
+| flag x thermometer + pairs15, alpha 7e-3 | 0.98884 | -0.00006 ± 0.00006 vs alpha 5e-3 | +0.0056 |
+
+With alpha 5e-3 the gain holds (2.9 SE) and the gap is the same as the base, so the separate shapes are real once they get enough smoothing. Plain flag x raw slopes (round 1) were too crude to show it.
+
+### R2 cycle 6: additive model with index-specific shapes (no pairs)
+
+Hypothesis: the pairs mostly stood in for the two index groups needing different shapes. Once the shapes are split by `indeks_google`, the generic pairs may be unnecessary.
+
+| Run | CV | paired | gap | Decision |
+| --- | --- | --- | --- | --- |
+| additive + flag x thermometer, alpha 5e-3 | 0.98894 | +0.00065 ± 0.00019 * vs additive `r2_thadd_mu10`; +0.00005 ± 0.00038 vs flag x thermometer + pairs | +0.0050 | pairs are no longer needed |
+| same, alpha 3e-3 | **0.98899** | +0.00005 ± 0.00009 vs alpha 5e-3 | +0.0059 | new best (`r2_split_add_a3e-3`) |
+| same, alpha 1e-2 | 0.98854 | -0.00045 ± 0.00020 - | +0.0039 | too smooth |
+| second flag `domain_di_judul` also split | 0.98903 | +0.00003 ± 0.00017 | +0.0060 | noise |
+
+`r2_split_add_a3e-3` vs round 1: +0.00094 ± 0.00044 against `final_cls_1`, +0.00146 ± 0.00018 against `final_cls_2`. Std drops from 0.0015 to 0.0012.
+
+### R2 cycle 7: plateau runs on the best base (paired vs `r2_split_add_a3e-3`)
+
+| Run | CV | paired | gap | Decision |
+| --- | --- | --- | --- | --- |
+| + 30 score-test pairs | 0.98934 | +0.00034 ± 0.00033 (barely > 2 SE) | +0.0071 | borderline, confirm below |
+| + 20 score-test pairs | 0.98920 | +0.00021 ± 0.00029 | +0.0069 | noise (6 of 15 folds worse) |
+| + 45 score-test pairs, alpha 4e-3 | 0.98936 | +0.00037 ± 0.00037 (= 2 SE) | +0.0070 | not above 2 SE |
+| bins for every non-binary column | 0.98894 | -0.00005 ± 0.00004 | +0.0060 | noise |
+| 48 bins | 0.98910 | +0.00011 ± 0.00015 | +0.0064 | noise |
+| split by `alamat_ip` instead (control) | 0.98843 | -0.00056 ± 0.00022 - | +0.0051 | worse: the gain is specific to `indeks_google` |
+| elastic net l1_ratio 0.2 | 0.98868 | -0.00032 ± 0.00020 - | +0.0038 | worse |
+| no log1p on the raw part | 0.98863 | -0.00036 ± 0.00014 - | +0.0062 | worse: log still matters next to the thermometer |
+
+Score-test pairs on top of the best base move the mean up by about 0.0003 at every size, but only one of three sizes passes 2 SE, 3 to 6 folds go the other way, and the gap rises by 0.001. That is not a confirmed gain, so the pairs do not go into submission 1.
+
+## Round 2 plateau check
+
+After `r2_split_add_a3e-3`, 11 runs (alpha 5e-3 and 1e-2, second flag, three score-test pair sizes, mu2, 48 bins, `alamat_ip` control, elastic net, no log) give no confirmed paired gain above 2 SE. Every direction in the round 2 brief was tried: bins per feature (low-cardinality shapes, 24/32/48 bins), quantile vs uniform edges, bin x flag and NaN x flag interactions, top-k pairs + alpha and score-test pairs, elastic net on the thermometer basis, and near-duplicates (none in the content block). The error-analysis ideas (index-specific shapes, interaction ranking) were tried too. Classification is at its plateau.
+
+## Round 2 final choice
+
+Both models converge on the full training set (GD stops on tolerance after about 4,400 of 20,000 iterations). Shift check against test.csv: max KS over the 1,207 to 1,237 matrix columns is 0.026 / 0.034, `indeks_google` mean 0.536 (train) vs 0.524 (test), predicted mean 0.502 vs 0.491.
+
+| Submission | Configuration | CV AUC | std | gap | Reason |
+| --- | --- | --- | --- | --- | --- |
+| `classification_1.csv` | LR L2 alpha 3e-3. Thermometer 32 bins for every column with more than 10 distinct values, plus a second copy of the whole thermometer block for `indeks_google = 1`. Sentinel → NaN, NaN indicators, log1p, median, z-score | **0.98899** | 0.0012 | +0.0059 | best confirmed model, additive and simple. +0.00094 ± 0.00044 over round 1 submission 1 |
+| `classification_2.csv` | same + 30 pairwise products ranked by a score test inside the training data | 0.98934 | 0.0011 | +0.0071 | highest CV mean. Hedge if interactions matter on test. +0.00128 ± 0.00047 over round 1 submission 1, not a confirmed gain over the new submission 1 |
+
+Both CSVs were uploaded by the user after the choice was made. Public leaderboard (30% of test, about 1,023 rows): submission 1 0.98569, submission 2 0.98834 (round 1: 0.98454 / 0.98474). The order matches CV. The gap between the two (0.0027) is larger than in CV (0.0004) but within the public AUC noise of about ±0.003, so it does not change the choice, and no further submission is made from it.

@@ -55,6 +55,9 @@ def run(exps):
 
 BEST_CLS = dict(bins=32, bins_mode="thermo", pairs_topk=15)
 LR = lambda **kw: dict(penalty="l2", alpha=1e-4, n_iter=3000, **kw)
+TH10 = dict(bins=32, bins_mode="thermo", bins_min_unique=10)  # round 2 base: thermometer incl. low-cardinality columns
+SPA = dict(TH10, split_by="indeks_google", split_what="thermo")  # round 2 best: additive + index-specific shapes
+L2C = lambda a, **kw: dict(penalty="l2", alpha=a, n_iter=20000, **kw)  # converged L2 LR (round 2)
 
 GROUPS = {
     "baseline": [
@@ -143,6 +146,65 @@ GROUPS = {
     "final": [
         ("final_cls_1", "submission 1, converged (n_iter 20000)", BEST_CLS, "lr", {**LR(), "alpha": 3e-3, "n_iter": 20000}),
         ("final_cls_2", "submission 2, converged (n_iter 20000)", dict(bins=32, bins_mode="thermo"), "lr", {**LR(), "alpha": 2e-3, "n_iter": 20000}),
+    ],
+    # Round 2: references final_cls_1 (thermo32 + pairs15, a3e-3) and final_cls_2 (thermo32, a2e-3)
+    "r2_card": [
+        ("r2_thp15_mu2", "thermometer also for low-cardinality columns (3..32 distinct values had no shape)",
+         dict(BEST_CLS, bins_min_unique=2), "lr", L2C(3e-3)),
+        ("r2_thp15_mu10", "same, only columns with more than 10 distinct values", dict(BEST_CLS, bins_min_unique=10), "lr", L2C(3e-3)),
+        ("r2_th_mu2", "additive thermometer + low-cardinality shapes (submission 2 family)",
+         dict(bins=32, bins_mode="thermo", bins_min_unique=2), "lr", L2C(2e-3)),
+    ],
+    "r2_score": [
+        ("r2_sc30", "30 pairs ranked by a score test on base-model residuals (GA2M FAST)", dict(TH10, pairs_score=30), "lr", L2C(3e-3)),
+        ("r2_sc60", "60 score-test pairs", dict(TH10, pairs_score=60), "lr", L2C(3e-3)),
+        ("r2_sc105", "105 score-test pairs (same count as top-15 pairs)", dict(TH10, pairs_score=105), "lr", L2C(3e-3)),
+        ("r2_sc200", "200 score-test pairs", dict(TH10, pairs_score=200), "lr", L2C(5e-3)),
+    ],
+    "r2_split": [
+        ("r2_split_thermo", "indeks_google x thermometer block: a separate shape per index group (bin x flag)",
+         dict(TH10, pairs_topk=15, split_by="indeks_google", split_what="thermo"), "lr", L2C(3e-3)),
+        ("r2_split_thermo_a1e-2", "same with more L2 (twice the shape parameters)",
+         dict(TH10, pairs_topk=15, split_by="indeks_google", split_what="thermo"), "lr", L2C(1e-2)),
+        ("r2_split_nan", "indeks_google x NaN indicators", dict(TH10, pairs_topk=15, split_by="indeks_google", split_what="nan"), "lr", L2C(3e-3)),
+        ("r2_thadd_mu10", "additive thermometer on the mu10 base, alpha 3e-3", TH10, "lr", L2C(3e-3)),
+    ],
+    "r2_split2": [
+        ("r2_split_thermo_a2e-3", "confirm bin x flag: less L2", dict(TH10, pairs_topk=15, split_by="indeks_google", split_what="thermo"), "lr", L2C(2e-3)),
+        ("r2_split_thermo_a5e-3", "confirm bin x flag: more L2", dict(TH10, pairs_topk=15, split_by="indeks_google", split_what="thermo"), "lr", L2C(5e-3)),
+    ],
+    "r2_split3": [
+        ("r2_split_add_a5e-3", "additive (no pairs) + flag x thermometer: submission 2 family",
+         dict(TH10, split_by="indeks_google", split_what="thermo"), "lr", L2C(5e-3)),
+        ("r2_split_thermo_a7e-3", "flag x thermometer, alpha 7e-3", dict(TH10, pairs_topk=15, split_by="indeks_google", split_what="thermo"), "lr", L2C(7e-3)),
+    ],
+    "r2_split4": [
+        ("r2_split_add_a3e-3", "additive + flag x thermometer, alpha 3e-3", dict(TH10, split_by="indeks_google", split_what="thermo"), "lr", L2C(3e-3)),
+        ("r2_split_add_a1e-2", "additive + flag x thermometer, alpha 1e-2", dict(TH10, split_by="indeks_google", split_what="thermo"), "lr", L2C(1e-2)),
+        ("r2_split2f_add", "second flag domain_di_judul also gets its own shapes",
+         dict(TH10, split_by=("indeks_google", "domain_di_judul"), split_what="thermo"), "lr", L2C(5e-3)),
+    ],
+    "r2_plateau": [
+        ("r2_spa_sc30", "best + 30 score-test pairs on top", dict(SPA, pairs_score=30, pairs_alpha=3e-3), "lr", L2C(3e-3)),
+        ("r2_spa_mu2", "best, bins for every non-binary column", dict(SPA, bins_min_unique=2), "lr", L2C(3e-3)),
+        ("r2_spa_48", "best, 48 bins", dict(SPA, bins=48), "lr", L2C(3e-3)),
+        ("r2_spa_ip", "split by alamat_ip instead of indeks_google (control)", dict(SPA, split_by="alamat_ip"), "lr", L2C(3e-3)),
+        ("r2_spa_en", "best, elastic net l1_ratio 0.2", SPA, "lr", dict(penalty="elasticnet", alpha=3e-3, l1_ratio=0.2, n_iter=20000)),
+        ("r2_spa_nolog", "best without log1p on the raw part (thermometer carries the shape)", dict(SPA, log=False), "lr", L2C(3e-3)),
+    ],
+    "r2_spa_sc": [
+        ("r2_spa_sc20", "confirm score pairs on the best base: 20 pairs", dict(SPA, pairs_score=20), "lr", L2C(3e-3)),
+        ("r2_spa_sc45", "confirm score pairs on the best base: 45 pairs, alpha 4e-3", dict(SPA, pairs_score=45), "lr", L2C(4e-3)),
+    ],
+    "r2_tune": [
+        ("r2_thp15_mu10_a2e-3", "less L2 on the new base", dict(TH10, pairs_topk=15), "lr", L2C(2e-3)),
+        ("r2_thp15_mu10_a5e-3", "more L2 on the new base", dict(TH10, pairs_topk=15), "lr", L2C(5e-3)),
+        ("r2_th24p15_mu10", "24 bins", dict(TH10, bins=24, pairs_topk=15), "lr", L2C(3e-3)),
+        ("r2_th48p15_mu10", "48 bins", dict(TH10, bins=48, pairs_topk=15), "lr", L2C(3e-3)),
+        ("r2_thp20_mu10", "top-20 pairs on the new base", dict(TH10, pairs_topk=20), "lr", L2C(4e-3)),
+        ("r2_thp15_mu10_uni", "uniform-width edges instead of quantiles", dict(TH10, pairs_topk=15, bins_edges="uniform"), "lr", L2C(3e-3)),
+        ("r2_thp15_mu10_en", "elastic net (l1_ratio 0.2): sparse jumps in the thermometer", dict(TH10, pairs_topk=15), "lr",
+         dict(penalty="elasticnet", alpha=3e-3, l1_ratio=0.2, n_iter=20000)),
     ],
 }
 
