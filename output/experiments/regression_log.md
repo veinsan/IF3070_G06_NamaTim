@@ -251,3 +251,230 @@ Converged on the full training set: GD stops after 6,590 (L1) and 8,275 (L2) ite
 Both CSVs change, and both use the from-scratch imputer now (Q-04 closed). RMSE_norm ≈ 1 − 0.405 / 6.9676 ≈ 0.942.
 
 Public leaderboard after upload (30% of test, about 1,657 rows): submission 1 0.39971, submission 2 0.40005 (round 1: 0.39960 / 0.39966). The CV gain of 0.0047 is smaller than the RMSE noise on the public subset (about ±0.01), so the public scores are the same within noise. The choice stays with CV, which uses 12,883 rows in 15 folds.
+
+## Round 3
+
+Same 15 folds as rounds 1 and 2. A change is real only when the paired difference exceeds 2 SE. Reference at the start: `r2_t16_nanx_pf` (0.40470, same features as round 2 submission 1 at tol 1e-7).
+
+### R3 error analysis (OOF, seed 0, round 2 submission 1, RMSE 0.4041)
+
+- **By segment:** NaN position (outfield) 503 rows, RMSE 0.584 (8.2% of squared error). GK 0.448 (13%). Reputation 3 to 5: 0.48 to 0.55 (4%). NaN `nilai_pasar` 0.437 (17%), NaN `klausul_pelepasan` 0.427 (9%).
+- **Money NaN patterns:** 1,738 rows miss only `nilai_pasar` (RMSE 0.429), 864 miss only `klausul_pelepasan` (0.410), 128 miss both (0.528), and 10,153 have both (0.397). `gaji` is never missing. Log `klausul_pelepasan` = log `nilai_pasar` + 0.58 with correlation 0.991, but the linear imputer only used columns that are complete in train, so a missing market value was never predicted from an observed release clause.
+- **Goalkeepers with a missing GK attribute:** 31 keepers with NaN `kiper_posisi` (RMSE 0.66) and 20 with NaN `kiper_refleks` (0.79). The imputation regression is pooled over keepers and outfield players, whose GK attributes live on different scales.
+- **By prediction level:** bias -0.14 at predictions 78 to 80 and +0.18 at 83 to 86, +0.33 for true ratings of 85 and above. The top end still bends.
+- **By age:** players aged 35 and over have RMSE 0.45 and bias +0.045, while the age one-hot stops at 33.
+- **Potential:** `potensi` is not a hard upper bound (1,308 rows have a rating above it, by up to 2), so clipping predictions at the potential is worse (0.404 → 0.491).
+
+### R3 cycle 1: imputation that uses every observed column
+
+| Run | CV | paired | std | gap | Decision |
+| --- | --- | --- | --- | --- | --- |
+| chained money imputation: a missing money column is also predicted from the other one when observed | 0.39640 | -0.00830 ± 0.00084 * vs `r2_t16_nanx_pf` | 0.0066 | -0.0185 | real, the largest single gain since round 1 |
+| separate imputation regressions for goalkeepers | 0.40408 | -0.00062 ± 0.00043 * vs `r2_t16_nanx_pf` | 0.0061 | -0.0184 | real |
+| both | 0.39590 | -0.00050 ± 0.00030 * vs chain | 0.0068 | -0.0185 | gains add up |
+| one regression per missingness pattern (every column observed in that pattern is a predictor; pattern submodel, Mercaldo and Blume 2020) | 0.39184 | -0.00405 ± 0.00073 * vs chain + GK | 0.0060 | -0.0182 | real. New reference `r3_pattern` |
+| pattern + separate goalkeeper regressions | 0.39151 | -0.00033 ± 0.00032 * vs `r3_pattern` | 0.0061 | -0.0182 | real, small |
+
+Where the gain comes from (OOF, seed 0, chain + GK vs round 2): rows with both money columns observed go from 0.397 to 0.385. The money thermometer is shared by observed and imputed values (only the linear money terms have separate imputed slopes), so badly imputed values were bending the shared shape. Rows imputed through the chain improve less (0.429 → 0.417), but rows where both money columns are missing get worse (0.528 → 0.716), as do the 61 rows with NaN `level_liga` (0.44 → 0.60): their imputation did not change, while the imputed-money slopes are now fitted mostly on well-imputed rows. Per-pattern imputation is the general fix: it also uses money for the level, height for the weight, and so on.
+
+### R3 cycle 2: features from the error analysis on the pattern base (paired vs `r3_pattern`)
+
+| Run | CV | paired | std | gap | Decision |
+| --- | --- | --- | --- | --- | --- |
+| squares of the inputs in the position classifier (screen on seed 0 folds: NaN-row RMSE 0.584 → 0.567) | 0.39075 | -0.00109 ± 0.00062 * | 0.0060 | -0.0180 | real (also -0.00115 ± 0.00064 on the chain base) |
+| extra thermometer edges at the 97th and 99th percentiles | 0.39080 | -0.00104 ± 0.00046 * | 0.0060 | -0.0188 | real: the top-end bend |
+| age one-hot up to 38 instead of 33 | 0.39071 | -0.00113 ± 0.00036 * | 0.0060 | -0.0182 | real |
+| rows with both money columns missing get their own imputed-money slopes | 0.39132 | -0.00051 ± 0.00062 | 0.0063 | -0.0190 | noise (fold variance, about 100 rows per fold) |
+| same + goalkeeper imputation | 0.39121 | -0.00063 ± 0.00076 | 0.0064 | -0.0191 | noise |
+| no imputed-money slopes at all | 0.39792 | +0.00608 ± 0.00084 - | 0.0063 | -0.0179 | much worse: imputed money still needs its own slopes |
+| imputed money also gets its own thermometer weights | 0.39168 | -0.00016 ± 0.00042 | 0.0062 | -0.0193 | noise |
+
+Position classifier screen (seed 0 folds, the 9 group predictions per NaN-position row held fixed, NaN-row RMSE): base 0.584, + ratio of each attribute to the row mean 0.581, + squares 0.567, sharpening the probabilities (power 1.5 / 2) 0.593 / 0.604, softening (power 0.7) 0.610. A quadratic profile separates neighbouring positions better than a linear one, while temperature only moves probability mass to the wrong group as often as to the right one.
+
+### R3 cycle 3: combining the gains
+
+| Run | CV | paired | std | gap | Decision |
+| --- | --- | --- | --- | --- | --- |
+| pattern + goalkeeper imputation + squares in the classifier (`PGS`) | 0.39043 | -0.00141 ± 0.00072 * vs `r3_pattern` | 0.0061 | -0.0181 | gains add up |
+| `PGS` + split imputed-money slopes | 0.39014 | -0.00029 ± 0.00061 vs `PGS` | 0.0065 | -0.0190 | noise |
+| `PGS`, classifier C 0.3 | 0.39057 | +0.00014 ± 0.00011 - vs `PGS` | 0.0060 | -0.0181 | worse |
+| `PGS`, classifier C 3 | 0.39038 | -0.00005 ± 0.00012 vs `PGS` | 0.0061 | -0.0180 | noise, C 1 kept |
+| `PGS` + top edges + age one-hot to 38 (`PGSTA`) | **0.38878** | -0.00165 ± 0.00050 * vs `PGS` | 0.0059 | -0.0188 | new best (`r3_pgsta`). -0.01592 ± 0.00104 vs round 2 |
+
+### R3 cycle 4: plateau runs on `PGSTA` (paired vs `r3_pgsta`)
+
+| Run | CV | paired | std | gap | Decision |
+| --- | --- | --- | --- | --- | --- |
+| age one-hot 16 to 40 | 0.38890 | +0.00013 ± 0.00020 | 0.0060 | -0.0190 | noise |
+| top edges at 95/98/99.5 | 0.38860 | -0.00018 ± 0.00048 | 0.0060 | -0.0193 | noise |
+| L1 2e-4 | 0.38881 | +0.00003 ± 0.00023 | 0.0058 | -0.0180 | noise |
+| L1 5e-5 | 0.38902 | +0.00024 ± 0.00011 - | 0.0059 | -0.0193 | worse |
+| L2 1e-5 | 0.38967 | +0.00089 ± 0.00025 - | 0.0059 | -0.0202 | worse, the submission 2 hedge |
+| goalkeeper x attribute block with 2x L1 (column scale 0.5 after standardization) | 0.38889 | +0.00011 ± 0.00009 - | 0.0059 | -0.0187 | worse |
+| goalkeeper block with half the L1 | 0.38876 | -0.00002 ± 0.00006 | 0.0059 | -0.0188 | noise: the keeper formula is already estimated stably |
+| reputation x log money | 0.38889 | +0.00011 ± 0.00020 | 0.0059 | -0.0190 | noise |
+| thermometer block with 2x L1 | 0.38864 | -0.00014 ± 0.00006 * | 0.0059 | -0.0186 | real, small |
+| position classifier with squares on every numeric column (money and level too) | 0.38825 | -0.00053 ± 0.00027 * | 0.0059 | -0.0188 | real. Round 2 found money in the classifier only added variance; with squares it helps |
+| thermometer 20 bins | 0.38830 | -0.00048 ± 0.00062 | 0.0062 | -0.0197 | noise (larger gap) |
+
+Two runs passed 2 SE, so the plateau was not reached and the search continued on their combination.
+
+### R3 cycle 5: combining the last two gains
+
+| Run | CV | paired | std | gap | Decision |
+| --- | --- | --- | --- | --- | --- |
+| classifier on every numeric column with squares + thermometer block with 2x L1 (`PAT`) | **0.38811** | -0.00014 ± 0.00005 * vs `r3_pf_all_sq`; -0.00067 ± 0.00026 * vs `r3_pgsta` | 0.0059 | -0.0187 | new best (`r3_pt`). -0.01659 ± 0.00099 vs round 2 |
+| classifier every numeric + squares, C 3 | 0.38829 | +0.00004 ± 0.00011 vs `r3_pf_all_sq` | 0.0059 | -0.0188 | noise |
+| classifier every numeric + squares, C 0.3 | 0.38832 | +0.00007 ± 0.00011 vs `r3_pf_all_sq` | 0.0059 | -0.0188 | noise, C 1 kept |
+
+The PAT-base runs were first logged under `r3_pat_*` names that clashed with the pattern-base runs of cycle 2. They were renamed to `r3_pt_*` in `regression_results.jsonl` (same rows, only the name changed) and in `exp_reg.py`.
+
+### R3 cycle 6: plateau runs on `PAT` (paired vs `r3_pt`)
+
+| Run | CV | paired | std | gap | Decision |
+| --- | --- | --- | --- | --- | --- |
+| thermometer block with 3x L1 | 0.38807 | -0.00004 ± 0.00005 | 0.0059 | -0.0185 | noise |
+| L1 2e-4 | 0.38811 | -0.00000 ± 0.00025 | 0.0058 | -0.0178 | noise |
+| top edges at 95/98/99.5 | 0.38784 | -0.00027 ± 0.00049 | 0.0060 | -0.0191 | noise |
+| goalkeeper block with half the L1 | 0.38809 | -0.00002 ± 0.00006 | 0.0059 | -0.0187 | noise |
+| split imputed-money slopes | 0.38793 | -0.00018 ± 0.00071 | 0.0065 | -0.0197 | noise |
+| 20 bins | 0.38757 | -0.00054 ± 0.00061 | 0.0061 | -0.0196 | noise, larger gap |
+| imputed money gets its own thermometer weights | 0.38777 | -0.00034 ± 0.00054 | 0.0058 | -0.0199 | noise, larger gap |
+| age one-hot 16 to 40 | 0.38830 | +0.00019 ± 0.00027 | 0.0061 | -0.0190 | noise |
+| reputation x log money | 0.38822 | +0.00011 ± 0.00020 | 0.0059 | -0.0189 | noise |
+| classifier C 3 / C 0.3 (cycle 5, on the base without the thermometer penalty) | 0.38829 / 0.38832 | +0.00018 ± 0.00013 - / +0.00021 ± 0.00012 - | 0.0059 | -0.0188 | worse |
+
+## Round 3 plateau check
+
+After `r3_pt`, 11 runs in a row (thermometer penalty, L1 strength, top edges, goalkeeper penalty, split money slopes, 20 bins, imputed thermometer, age range, reputation x money, classifier C twice) give no paired gain above 2 SE. Every direction in the round 3 brief was tried: NaN position (classifier inputs, squares, money and level as inputs, C, temperature sharpening in the screen), the nonlinear top end (extra thermometer edges at 97/99, at 95/98/99.5, 20 bins), reputation 3 to 5 (reputation x money), money NaN (chained, per-pattern imputation, split slopes, thermometer weights), and goalkeepers with their own regularization (separate imputation, a goalkeeper block with half or twice the L1). The error-analysis ideas (age range beyond 33, potential as an upper bound, ruled out on the data) were tried too. Several runs with a larger mean gain (20 bins -0.0005, imputed thermometer -0.0003) have larger gaps and fold variance, so they do not pass. Regression is at its plateau.
+
+## Round 3 final choice
+
+Converged on the full training set: GD stops on tolerance (1e-9) after 43,797 (L1) and 15,265 (L2) of 60,000 iterations. The thermometer block multiplied by 0.5 makes the L1 problem slower to converge, but it still stops before the limit. The L2 model matches the normal equation within 1.4e-4 on test predictions, and L1 sets 65 of 518 weights to zero. Shift: max KS over the 518 matrix columns 0.025 (`kiper_refleks`), NaN position (outfield) 3.4% of test rows, NaN `nilai_pasar` 14.5% (train) vs 14.9% (test), both money columns missing 0.99% vs 1.25%, predicted mean 65.85 vs 65.73 (train target), and the [47, 91] clip binds on 3 test rows. The rows with both money columns missing are the weakest segment and are slightly more common in test (about 69 rows), a small risk worth about 0.001 RMSE at most.
+
+| Submission | Configuration | CV RMSE | std | gap | vs round 2 (paired) | Reason |
+| --- | --- | --- | --- | --- | --- | --- |
+| `regression_1.csv` | round 2 features + per-pattern imputation (separate for goalkeepers), position classifier on every numeric column and its square, thermometer edges at the 97th and 99th percentiles, age one-hot to 38, thermometer block with 2x L1. GD + L1 1e-4, n_iter 60000, tol 1e-9 | **0.38811** | 0.0059 | -0.0187 | -0.01659 ± 0.00099 vs sub 1 | best CV |
+| `regression_2.csv` | same features, GD + L2 1e-5 | 0.38912 | 0.0060 | -0.0202 | -0.01629 ± 0.00106 vs sub 2 | penalty hedge, keeps every weight. 0.00101 ± 0.00027 behind submission 1 |
+
+Both CSVs change and need to be uploaded again. RMSE_norm ≈ 1 − 0.388 / 6.9676 ≈ 0.944.
+
+Public leaderboard after upload (30% of test, about 1,657 rows): submission 1 0.39733, submission 2 0.39743 (round 2: 0.39971 / 0.40005). The order matches CV, and both files beat their round 2 counterparts.
+
+The size of the public gain does not match CV. The paired CV gain over round 2 is 0.0166, with a standard deviation of about 0.0024 for a random set of 1,657 rows (fold differences scaled by row count). The public gain is 0.0024, about 6 sd short. Over rounds 1 to 3 the CV gain is 0.0213 (sd 0.0042 at 1,657 rows) against a public gain of 0.0023. The test features show no shift that would explain it: NaN rates within 0.4 points of train for every column, log `klausul_pelepasan` vs log `nilai_pasar` correlation 0.990 (test) vs 0.991 (train), log ratio 0.586 ± 0.187 vs 0.584 ± 0.183, and max KS 0.025. Possible causes, none confirmed: the public subset is not a random 30%, the row-level errors on test are heavier-tailed than in train, or the test targets relate to the features slightly differently (invisible without labels). The final choice stays with CV (no selection from the public score). By CV the third pick is round 2 submission 1 (0.40470), reproducible from commit `5523bec`, which hedges the case where the round 3 gain does not hold on the private split.
+
+Side finding during this check: 77 training rows with a zero `nilai_pasar` or `gaji` (log 0 is far outside the usual 11 to 17) got worse with chained imputation (OOF seed 0: 0.45 to 0.67), because a zero is used as an observed predictor. Test has 29 such rows. Treating a zero money value as missing is an untested round 4 idea.
+
+## Round 4
+
+Same 15 folds as rounds 1 to 3. A change is real only when the paired difference exceeds 2 SE. Reference: `r3_pt` (0.38811, round 3 submission 1 features, configuration `PAT` in `exp_reg.py`). Runs are grouped as `r4_*`.
+
+### R4 error analysis (OOF of `r3_pt`, all three seeds, RMSE 0.38815)
+
+- **Tail:** the errors are not heavy-tailed. Residual kurtosis 0.54, |residual| 99th percentile 1.02, 99.9th 1.58. The worst 1% of rows (130) hold 10.8% of the squared error.
+- **Per-fold stability of the round 3 gains** (from the logged folds): the two large steps improve every one of the 15 folds (chain imputation -0.0083, range -0.0112 to -0.0062; per-pattern imputation -0.0041, range -0.0057 to -0.0019), and the total gain over round 2 (-0.0166) ranges from -0.0188 to -0.0122 with no fold worse. The smaller steps are worse in 1 to 4 folds but have the same mean in each of the three repeats. No round 3 feature is fold-fragile.
+- **Train-test similarity:** nearest-neighbour distances on the standardized attributes are the same from test rows to an 80% training sample as from a held-out 20% of train (median 2.543 vs 2.537, 1st percentile 1.790 vs 1.782, no row closer than 1). Test rows are like validation rows, so random K-fold is a fair proxy, and the small public gain of round 3 is not explained by near-duplicates inside train.
+- **Floor:** every skill attribute is an integer, only `level_liga` and `klausul_pelepasan` are jittered. Within each of the 12 positions (rows with every column observed), our OOF RMSE is at or below the in-sample OLS fit on all numeric columns and three squares (dof-adjusted): for example `Bek Tengah` 0.357 vs 0.376, `Kiper` 0.418 vs 0.430, `Penyerang Tengah` 0.359 vs 0.377. The complete rows (10,153 rows, RMSE 0.376, 74% of the squared error) are at the linear floor, so a gain has to come from the weak segments.
+- **Weak segments** (RMSE, bias = mean prediction minus target, share of squared error): zero market value or wage 77 rows (0.725, -0.02, 2.1%), NaN `level_liga` 61 (0.712, 1.6%; 61 of the 77 zero-money rows have no league level, so these are players without a club), both money columns missing 128 (0.625, **+0.163**, 2.6%), NaN position outfield 503 (0.521, -0.04, 7.0%), goalkeepers 1,460 (0.438, 14.5%), goalkeepers with a NaN GK attribute 51 (0.683, 1.2%), target 85 and above 65 (0.599, -0.26, 1.2%), reputation 3 to 5 322 (0.501, 4.2%).
+- **Potential vs age:** from age 29 the target equals `potensi` in about 37% of rows, with mean difference near 0 and standard deviation 0.8. `potensi` is a noisy copy of the rating for older players; an age-specific potential slope was already rejected in round 1.
+
+### R4 cycle 1: zero money as missing
+
+Hypothesis: the 77 rows with a zero `nilai_pasar` or `gaji` are players without a club (61 of them have no `level_liga`, all 77 miss `klausul_pelepasan`). log1p(0) = 0 sits 11 to 17 units below every real value, so these rows are extreme leverage points for every money term, and with per-pattern imputation a zero market value is used as a predictor of the missing release clause. `money_zero_nan=True` turns a zero into NaN before the log: the value is imputed, a NaN indicator is added (a zero wage gets its own indicator, since `gaji` has no other NaN), and `gaji` stays an imputation predictor with the median for its zero rows.
+
+| Run | CV | paired vs `r3_pt` | std | gap | Decision |
+| --- | --- | --- | --- | --- | --- |
+| zero money as missing (`Z0`) | **0.38184** | -0.00627 ± 0.00087 * | 0.0065 | -0.0181 | real. Every one of the 15 folds improves (-0.0100 to -0.0023), repeat means -0.0069 / -0.0062 / -0.0057. New reference `r4_zero` |
+
+Where the gain comes from (OOF, mean of three seeds, squared-error change per row): the zero rows go from 0.725 to 0.516 and the rows with NaN `level_liga` from 0.712 to 0.537, but they give only a third of the MSE gain (-0.00155 of -0.00482). The other two thirds come from rows without a zero: the 798 rows that miss only the release clause go from 0.380 to 0.350, rows with both money columns observed from 0.376 to 0.372, NaN position rows from 0.521 to 0.507. The 66 zero-value rows all miss the release clause, so their imputed clause was extrapolated from log value 0 and they dominated the imputed-clause slopes that the other clause-missing rows use. A row bootstrap gives a standard deviation of 0.00085 for the RMSE gain (0.0024 at the 1,657 rows of the public split). Test has 29 such rows (0.53% vs 0.60% in train), so the fix applies there in the same way.
+
+### R4 cycle 2: weak segments on the new base (paired vs `r4_zero`)
+
+Offline screens first (seed 0 folds, no CV run):
+
+- **NaN position (503 rows):** with the 9 group predictions of each row held fixed, the current classifier gives RMSE 0.5254. Adding the 66 products of 12 position-defining attributes gives 0.5239 (C 1) and 0.5252 (C 0.5), a quartile thermometer of every input 0.5377. The best variant moves the total RMSE by about 0.0001, while the oracle (true best group) would give 0.302. The classifier is at its plateau; the direction is closed without a CV run.
+- **Goalkeepers with a NaN GK attribute (51 rows):** hiding `kiper_posisi` or `kiper_refleks` on 300 complete goalkeepers, the per-pattern imputation misses by 2.66 points (the column's spread among keepers is 8.2). With a weight near 0.2 per GK attribute in the keeper rating, that alone explains the 0.68 RMSE of the segment. Closed.
+- **Leverage and sentinels:** no other money value sits far from the rest (log wage minimum 6.2 is a wage floor of about 500, no |z| > 4). Age 25 has a spike (1,433 rows vs 527 at 24) but its RMSE (0.384) and bias (0.00) are normal. Imputed values outside the training range: 1 market value and 3 league levels, so clipping would change nothing.
+
+| Run | CV | paired | std | gap | Decision |
+| --- | --- | --- | --- | --- | --- |
+| own intercept for rows missing both money columns (bias +0.13) | 0.38163 | -0.00021 ± 0.00026 | 0.0065 | -0.0182 | noise |
+| L2 1e-5 instead of L1 (submission 2 family) | 0.38261 | +0.00077 ± 0.00029 - | 0.0063 | -0.0196 | worse, kept as the penalty hedge |
+| re-check on `Z0`: imputed money gets its own thermometer weights | 0.38234 | +0.00050 ± 0.00023 - | 0.0066 | -0.0192 | worse |
+| re-check on `Z0`: thermometer 20 bins | 0.38146 | -0.00038 ± 0.00050 | 0.0067 | -0.0191 | noise, larger fold spread |
+| L1 2e-4 | 0.38182 | -0.00002 ± 0.00020 | 0.0066 | -0.0172 | noise |
+| extra thermometer edges at the 1st and 3rd percentiles (predictions at or below 50: bias +0.11) | 0.38183 | -0.00001 ± 0.00019 | 0.0066 | -0.0187 | noise |
+| **age slope varies with the potential and reactions level** (`thermo_x`: thermometer bits of `potensi` and `reaksi` x scaled `usia`) | **0.38001** | -0.00183 ± 0.00048 * | 0.0061 | -0.0191 | real. 14 of 15 folds better, repeat means -0.0015 / -0.0019 / -0.0021. New reference `r4_z_tx` (`TX`) |
+
+Hypothesis behind `thermo_x`: among rows predicted above 78 (566 rows, RMSE 0.55 to 0.59 against 0.37 elsewhere) the residual correlates with age (-0.20), reactions (-0.17) and potential (-0.13), so older strong players were under-predicted. Below 78 no column correlates with the residual above 0.01. The rating gap between potential and current rating shrinks with age, and how fast it shrinks depends on the level, so the age slope should vary with the level (a varying-coefficient term, Hastie and Tibshirani, "Varying-coefficient models", JRSS-B 1993). The thermometer bits of `potensi` and `reaksi` give that slope one step per quantile, and the L1 on the thermometer block keeps the steps sparse.
+
+### R4 cycle 3: more varying-coefficient pairs (paired vs `r4_z_tx`)
+
+Each run adds `thermo_x` pairs (a, b) to `TX`: the thermometer bits of a multiply the scaled column b.
+
+| Run | CV | paired | std | gap | Decision |
+| --- | --- | --- | --- | --- | --- |
+| + age bits x potensi, age bits x reaksi (the potential and reactions slopes vary with age) | 0.37946 | -0.00055 ± 0.00029 * | 0.0061 | -0.0204 | real |
+| + potensi bits x reaksi, reaksi bits x potensi | 0.37947 | -0.00054 ± 0.00041 * | 0.0058 | -0.0199 | real |
+| + potensi bits x reputation, reaksi bits x reputation (the reputation bonus depends on the level) | 0.38058 | +0.00057 ± 0.00022 - | 0.0062 | -0.0201 | worse: reputation one-hots already carry the bonus |
+| + market value bits x age, wage bits x age (the age slope varies with the money level) | 0.37915 | -0.00086 ± 0.00031 * | 0.0060 | -0.0202 | real |
+| all three real extensions together (`TXA`, 8 pairs) | **0.37791** | -0.00210 ± 0.00071 * | 0.0058 | -0.0221 | real, the gains add up (-0.00123 ± 0.00049 vs the money run alone). New reference `r4_txall` |
+
+Against the round 3 submission features (`r3_pt`), `TXA` is -0.01020 in CV RMSE. The gap grows from -0.0187 to -0.0221 (the training RMSE falls faster than the validation RMSE), so the L1 strength is re-checked on this base below.
+
+### R4 cycle 4: varying-coefficient pairs chosen by a score test (paired vs `r4_txall`)
+
+`thermo_x_k = k` ranks every further (a, b) pair (a one of the 7 thermometer columns, b any numeric column) by the largest single-bit score statistic (r'v)² / v'v of (bit of a) x (scaled b) on the residuals of a light ridge fit of the current matrix, inside the training fold, and adds the k best pairs as whole thermometer blocks.
+
+| Run | CV | paired | std | gap | Decision |
+| --- | --- | --- | --- | --- | --- |
+| `TXA` + 4 score-test pairs (`TK4`) | **0.37716** | -0.00076 ± 0.00039 * | 0.0060 | -0.0236 | real. New reference `r4_txk4` |
+
+On the full training set the 4 pairs are age bits x `akselerasi`, `posisi_mental`, `tendangan_voli`, `penyelesaian`; in the first two seed-0 folds 3 of the 4 are the same (the fourth is `kecepatan_sprint` in fold 1). The weight of pace and finishing in the rating changes with age, which a single slope per position cannot express.
+
+### R4 cycle 5: penalty and pair count on `TK4`
+
+Paired vs `r4_txk4` (TK4, L1 1e-4):
+
+| Run | CV | paired | std | gap | Decision |
+| --- | --- | --- | --- | --- | --- |
+| 8 score-test pairs instead of 4 | 0.37747 | +0.00031 ± 0.00027 - | 0.0062 | -0.0249 | worse, larger gap |
+| L1 2e-4 | **0.37678** | -0.00037 ± 0.00031 * | 0.0060 | -0.0216 | real, and the gap shrinks. New reference `r4_k4_l1_2e-4` |
+| 3x L1 on the thermometer and varying-coefficient block | 0.37685 | -0.00031 ± 0.00009 * | 0.0060 | -0.0230 | real at L1 1e-4, but +0.00006 ± 0.00023 vs L1 2e-4: the same extra shrinkage |
+| L2 1e-5 (submission 2 family) | 0.37926 | +0.00211 ± 0.00046 - | 0.0059 | -0.0271 | worse, the penalty hedge |
+| + age bits x market value and x wage | 0.37720 | +0.00005 ± 0.00106 | 0.0059 | -0.0271 | noise with a very wide fold spread, larger gap |
+| L1 5e-5 | 0.37780 | +0.00065 ± 0.00021 - | 0.0060 | -0.0251 | worse |
+
+Paired vs `r4_k4_l1_2e-4`:
+
+| Run | CV | paired | std | gap | Decision |
+| --- | --- | --- | --- | --- | --- |
+| L1 3e-4 | 0.37713 | +0.00034 ± 0.00025 - | 0.0060 | -0.0203 | worse: 2e-4 is the optimum |
+| L2 3e-5 | 0.37935 | +0.00257 ± 0.00069 - | 0.0059 | -0.0270 | worse, equal to L2 1e-5 |
+| 6 score-test pairs at L1 2e-4 | 0.37688 | +0.00010 ± 0.00010 | 0.0060 | -0.0220 | noise: the stronger L1 does not carry more pairs |
+
+### R4 cycle 6: re-checks and ablations on the final base (paired vs `r4_k4_l1_2e-4`)
+
+The public split rewarded the round 3 gain far less than CV, so two round 3 features are ablated here: if a feature's gain were fragile, removing it on the new base would cost nothing.
+
+| Run | CV | paired | std | gap | Decision |
+| --- | --- | --- | --- | --- | --- |
+| own intercept for rows missing both money columns | 0.37642 | -0.00037 ± 0.00040 | 0.0060 | -0.0217 | noise (11 of 15 folds better, just under 2 SE), not adopted |
+| ablation: no thermometer edges at the 97th and 99th percentiles | 0.37756 | +0.00077 ± 0.00068 - | 0.0062 | -0.0204 | worse: the top edges still carry their round 3 gain |
+| ablation: position classifier without money and level inputs | 0.37753 | +0.00075 ± 0.00030 - | 0.0060 | -0.0216 | worse: the round 3 classifier change is not fragile either |
+| L2 1e-4 | 0.38057 | +0.00378 ± 0.00062 - | 0.0059 | -0.0268 | worse than L2 1e-5 (0.37926): 1e-5 stays the L2 hedge |
+
+## Round 4 plateau check (regression)
+
+After `r4_k4_l1_2e-4`, 11 runs in a row give no paired gain above 2 SE: 3x L1 on the thermometer block, age bits x money, L1 3e-4, L1 5e-5, L2 1e-5 / 3e-5 / 1e-4, 6 score-test pairs, the both-missing intercept, and the two ablations. Every direction of the round 4 brief was tried: zero money as missing (the largest gain of the round), the stability of the round 3 gains (every fold improves on the large steps; the two ablations show the smaller steps still hold), rows missing both money columns (an intercept, noise twice), NaN positions (classifier screen, closed), the top end (varying coefficients, real), and goalkeepers (imputation screen, closed). The ideas from the error analysis (leverage points, varying slopes for older strong players, a score-test search over further varying-coefficient pairs, bottom thermometer edges, age spike) were tried too. Regression is at its plateau.
+
+## Round 4 final choice
+
+Converged runs (`r4_final`, n_iter 60000, tol 1e-9) give the same CV as the tol 1e-7 runs. On the full training set GD stops on tolerance after 28,356 (L1) and 11,379 (L2) of 60,000 iterations. L1 sets 158 of the 724 weights to zero; the L2 model matches the normal equation within 7.1e-5 on test predictions. The four score-test pairs on the full training set are age bits x `akselerasi`, `posisi_mental`, `tendangan_voli`, `penyelesaian`. Shift: max KS over the 724 matrix columns 0.030 (`thr_potensi_5*usia`). Zero-money rows 0.60% (train) vs 0.53% (test); rows missing both market value and release clause after the zero-to-NaN step 1.51% vs 1.61%, closer than before the change (0.99% vs 1.25%), because 66 zero-value rows join that group in both sets. Test prediction mean 65.84 (train target 65.73); the [47, 91] clip binds on 2 and 3 test rows.
+
+| Submission | Configuration | CV RMSE | std | gap | vs round 3 (paired) | Reason |
+| --- | --- | --- | --- | --- | --- | --- |
+| `regression_1.csv` | round 3 features + zero money as missing + 8 varying-coefficient pairs + 4 score-test pairs (`TK4`), GD + L1 2e-4, n_iter 60000, tol 1e-9 | **0.37678** | 0.0060 | -0.0216 | -0.01132 ± 0.00086 vs sub 1 (all 15 folds better) | best CV |
+| `regression_2.csv` | same features, GD + L2 1e-5 | 0.37927 | 0.0059 | -0.0271 | -0.00985 ± 0.00116 vs sub 2 | penalty hedge, keeps every weight. 0.00248 ± 0.00073 behind submission 1 |
+
+Both CSVs change and need to be uploaded again. RMSE_norm ≈ 1 - 0.377 / 6.9676 ≈ 0.946. By CV the third final pick is round 3 submission 1 (0.38811), already uploaded.

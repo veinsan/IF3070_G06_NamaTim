@@ -46,11 +46,15 @@ class _GDLinearBase(SaveLoadMixin):
 
     def _l1_l2(self):
         a = float(self.alpha)
+        if self.penalty == "elasticnet" and np.ndim(self.l1_ratio):
+            # one l1_ratio per column: a block can be L1-heavy while the rest stays L2
+            r = np.asarray(self.l1_ratio, float)
+            return a * r, a * (1 - r)
         return {None: (0.0, 0.0), "l2": (0.0, a), "l1": (a, 0.0),
                 "elasticnet": (a * self.l1_ratio, a * (1 - self.l1_ratio))}[self.penalty]
 
     def _objective(self, X, y, w, b, l1, l2):
-        return self._data_loss(X, y, w, b) + 0.5 * l2 * w @ w + l1 * np.abs(w).sum()
+        return self._data_loss(X, y, w, b) + 0.5 * np.sum(l2 * w * w) + np.sum(l1 * np.abs(w))
 
     def _fit_gd(self, X, y):
         X = np.asarray(X, float)
@@ -60,7 +64,7 @@ class _GDLinearBase(SaveLoadMixin):
         if self.lr == "auto":
             # step 1/L, L = Lipschitz constant of the smooth part, from the spectral norm of [X, 1]
             s = np.linalg.norm(np.column_stack([X, np.ones(n)]), 2)
-            lr = 1.0 / (self._curv * s * s / n + l2)
+            lr = 1.0 / (self._curv * s * s / n + np.max(l2))
         else:
             lr = float(self.lr)
         w, b = np.zeros(d), self._init_bias(y)
@@ -77,7 +81,7 @@ class _GDLinearBase(SaveLoadMixin):
                 gw, gb = self._grad(X, y, vw, vb)
                 w_new = vw - lr * (gw + l2 * vw)
                 b_new = vb - lr * gb
-                if l1 > 0:
+                if np.any(l1 > 0):
                     w_new = _soft_threshold(w_new, lr * l1)
                 # adaptive restart: momentum points uphill, reset it
                 if self.optimizer == "nesterov" and (vw - w_new) @ (w_new - w) + (vb - b_new) * (b_new - b) > 0:
@@ -96,7 +100,7 @@ class _GDLinearBase(SaveLoadMixin):
                     gw, gb = self._grad(X[idx], y[idx], w, b)
                     w = w - lr * (gw + l2 * w)
                     b = b - lr * gb
-                    if l1 > 0:
+                    if np.any(l1 > 0):
                         w = _soft_threshold(w, lr * l1)
                 self.history_.append(self._objective(X, y, w, b, l1, l2))
         self.coef_, self.intercept_, self.n_iter_ = w, float(b), len(self.history_)

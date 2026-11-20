@@ -47,6 +47,17 @@ def test_logreg_penalties(cls_data):
     assert np.allclose(huge.coef_, 0) and abs(huge.intercept_ - np.log(ytr.mean() / (1 - ytr.mean()))) < 1e-6
 
 
+def test_logreg_per_column_l1_ratio(cls_data):
+    Xtr, ytr, _, _ = cls_data
+    kw = dict(penalty="elasticnet", alpha=0.05, n_iter=3000)
+    same = LogisticRegressionGD(l1_ratio=np.full(Xtr.shape[1], 0.5), **kw).fit(Xtr, ytr)
+    assert np.allclose(same.coef_, LogisticRegressionGD(l1_ratio=0.5, **kw).fit(Xtr, ytr).coef_)
+    # L1 only on the last four columns: zeros appear there, the first four stay dense (pure L2)
+    r = np.r_[np.zeros(4), np.ones(4)]
+    m = LogisticRegressionGD(l1_ratio=r, **kw).fit(Xtr, ytr)
+    assert np.all(m.coef_[:4] != 0) and np.any(m.coef_[4:] == 0)
+
+
 def test_logreg_minibatch_and_plain_gd(cls_data):
     Xtr, ytr, Xte, yte = cls_data
     full = LogisticRegressionGD(penalty="l2", alpha=1e-3).fit(Xtr, ytr)

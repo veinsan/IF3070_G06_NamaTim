@@ -244,3 +244,217 @@ Both models converge on the full training set (GD stops on tolerance after about
 | `classification_2.csv` | same + 30 pairwise products ranked by a score test inside the training data | 0.98934 | 0.0011 | +0.0071 | highest CV mean. Hedge if interactions matter on test. +0.00128 ± 0.00047 over round 1 submission 1, not a confirmed gain over the new submission 1 |
 
 Both CSVs were uploaded by the user after the choice was made. Public leaderboard (30% of test, about 1,023 rows): submission 1 0.98569, submission 2 0.98834 (round 1: 0.98454 / 0.98474). The order matches CV. The gap between the two (0.0027) is larger than in CV (0.0004) but within the public AUC noise of about ±0.003, so it does not change the choice, and no further submission is made from it.
+
+## Round 3
+
+Same 15 folds as rounds 1 and 2. A change is real only when the paired difference exceeds 2 SE. References at the start: `r2_split_add_a3e-3` (0.98899, submission 1) and `r2_spa_sc30` (0.98934, submission 2).
+
+### R3 error analysis (OOF, seed 0, round 2 submission 1)
+
+- OOF AUC 0.9891, log loss 0.132. Log loss still splits about evenly between `indeks_google = 1` (53%, within-segment AUC 0.977) and `= 0` (47%, AUC 0.969).
+- 36 of the 40 worst rows (90%) are confident predictions against `indeks_google`, with p down to 0.004 and up to 0.9994. These look like label noise or rows that no per-feature model can rank correctly.
+- After the index split, the highest-loss segments are `formulir_login = 1` (557 rows, log loss 0.172, phishing rate 0.47) and `judul_kosong = 1` (1,051 rows, 0.139). Candidates for a second flag split.
+- Ten columns have NaN (incl. the two sentinel columns), filled with the training median so far. Several are well predicted by the complete columns: `panjang_url` R² 0.90, `rasio_digit_url` 0.71, `jumlah_garis_miring` 0.57, `jumlah_titik` 0.48, `usia_domain` 0.45. The NaN rate is the same in both classes, so a good imputation should recover the hidden value's signal instead of a constant.
+- The score-test pairs of round 2 raised the mean by about 0.0003 at every size but varied too much across folds to pass 2 SE.
+
+### R3 cycle 1: a separate penalty per block (column scaling)
+
+Hypothesis: one L2 strength for raw slopes, shared shapes, and index-specific shapes is a compromise. Multiplying a block by s is the same as a penalty alpha / s² on that block (`block_scale`).
+
+| Run | CV | paired vs `r2_split_add_a3e-3` | std | gap | Decision |
+| --- | --- | --- | --- | --- | --- |
+| index-specific copy, 2x L2 | 0.98896 | -0.00004 ± 0.00006 | 0.0013 | +0.0055 | noise |
+| index-specific copy, 0.5x L2 | 0.98885 | -0.00014 ± 0.00006 - | 0.0011 | +0.0065 | worse |
+| shared thermometer, 2x L2 | 0.98884 | -0.00016 ± 0.00008 - | 0.0012 | +0.0053 | worse |
+| shared thermometer, 0.5x L2 | 0.98892 | -0.00008 ± 0.00009 | 0.0012 | +0.0067 | noise |
+| raw slopes, 1/9 of the L2 | 0.98870 | -0.00029 ± 0.00013 - | 0.0012 | +0.0062 | worse |
+
+The round 2 penalty is already balanced across the additive blocks.
+
+### R3 cycle 2: stabilizing the score-test pairs
+
+Hypothesis: the pairs are selected well but their weights are noisy, because each pair is estimated from few effective rows. Three variants: a stronger penalty on the pair block only, candidates restricted to one `indeks_google` group, and stability selection (pairs ranked by how often they reach the top 30 over 20 random halves, Meinshausen and Bühlmann 2010).
+
+| Run | CV | paired vs `r2_spa_sc30` (round 2 sub 2) | std | gap | Decision |
+| --- | --- | --- | --- | --- | --- |
+| 30 pairs, 4x L2 on the pairs | 0.98965 | +0.00032 ± 0.00011 * | 0.0011 | +0.0067 | real. +0.00066 ± 0.00026 vs submission 1 |
+| 30 pairs per `indeks_google` group | 0.98883 | -0.00050 ± 0.00045 - | 0.0012 | +0.0076 | worse, higher gap |
+| 30 pairs by stability selection | 0.98903 | -0.00031 ± 0.00029 - | 0.0012 | +0.0073 | worse |
+
+Pair strength (paired vs the run above it):
+
+| Run | CV | paired | std | gap | Decision |
+| --- | --- | --- | --- | --- | --- |
+| 30 pairs, 8x L2 | **0.98975** | +0.00010 ± 0.00007 * vs 4x | 0.0011 | +0.0065 | new reference (`r3_sc30_ps0.35`) |
+| 60 pairs, 4x L2 | 0.98956 | -0.00009 ± 0.00014 vs 30 pairs 4x | 0.0011 | +0.0072 | noise |
+| 60 pairs, 8x L2 | 0.98973 | -0.00002 ± 0.00013 vs `r3_sc30_ps0.35` | 0.0011 | +0.0069 | noise |
+| 100 pairs, 8x L2 | 0.98967 | -0.00008 ± 0.00021 | 0.0011 | +0.0074 | noise |
+
+The selection was never the problem: the same 30 pairs, shrunk 8 times harder than the additive terms, give a stable gain. More pairs add nothing.
+
+### R3 cycle 3: imputation of the NaN columns
+
+Hypothesis from the error analysis: a regression on the complete columns recovers much of a missing value, where the median carries none. `impute='linear'` fits one least-squares model per column on the complete columns (after log); `'pattern'` fits one model per missingness pattern with every column observed in that pattern (pattern submodel, Mercaldo and Blume 2020). Imputed values are clipped to the observed training range, and the NaN indicators stay.
+
+| Run | CV | paired | std | gap | Decision |
+| --- | --- | --- | --- | --- | --- |
+| additive base + linear imputation | 0.98907 | +0.00008 ± 0.00009 vs `r2_split_add_a3e-3` | 0.0012 | +0.0059 | noise |
+| additive base + pattern imputation | 0.98911 | +0.00012 ± 0.00012 vs `r2_split_add_a3e-3` | 0.0012 | +0.0059 | borderline (= 2 SE) |
+| `r3_sc30_ps0.35` + pattern imputation | **0.98996** | +0.00021 ± 0.00012 * vs `r3_sc30_ps0.35` | 0.0011 | +0.0064 | new best (`r3_sp3_imp`) |
+
+The imputation matters once there are pairs: a product of a median-imputed value with another column is a fake interaction, while the imputed value keeps the product close to its real value. Against round 2: +0.00097 ± 0.00022 vs submission 1 and +0.00063 ± 0.00019 vs submission 2.
+
+### R3 cycle 4: second flag, index-specific slopes, other tuning
+
+| Run | CV | paired | std | gap | Decision |
+| --- | --- | --- | --- | --- | --- |
+| `formulir_login` also split (additive base) | 0.98893 | -0.00006 ± 0.00008 vs `r2_split_add_a3e-3` | 0.0012 | +0.0063 | noise |
+| `judul_kosong` also split (additive base) | 0.98910 | +0.00011 ± 0.00013 vs `r2_split_add_a3e-3` | 0.0011 | +0.0063 | noise |
+| `r3_sc30_ps0.35` + linear slopes for the index group too | 0.98976 | +0.00001 ± 0.00016 vs `r3_sc30_ps0.35` | 0.0012 | +0.0068 | noise |
+| `r3_sc30_ps0.35`, alpha 4e-3 | 0.98977 | +0.00002 ± 0.00005 vs `r3_sc30_ps0.35` | 0.0011 | +0.0059 | noise |
+
+### R3 cycle 5: plateau runs on the best base (paired vs `r3_sp3_imp`)
+
+| Run | CV | paired | std | gap | Decision |
+| --- | --- | --- | --- | --- | --- |
+| score-test base model alpha 5e-3 (before imputation was added) | 0.98986 | -0.00010 ± 0.00018 | 0.0011 | +0.0063 | noise |
+| 16x L2 on the pairs | 0.98992 | -0.00004 ± 0.00007 | 0.0011 | +0.0062 | noise |
+| 60 pairs | 0.98985 | -0.00011 ± 0.00010 - | 0.0011 | +0.0069 | worse |
+| raw part of non-binary columns as the training ECDF (rank transform) | 0.98989 | -0.00007 ± 0.00010 | 0.0010 | +0.0063 | noise. log1p is as good as a rank transform once the thermometer carries the shape |
+| `judul_kosong` also split | 0.98979 | -0.00017 ± 0.00012 - | 0.0011 | +0.0069 | worse |
+| 48 bins | 0.98992 | -0.00004 ± 0.00015 | 0.0011 | +0.0069 | noise |
+| alpha 2e-3 | 0.98984 | -0.00012 ± 0.00007 - | 0.0010 | +0.0071 | worse |
+| one regression per column instead of per pattern | 0.98992 | -0.00004 ± 0.00007 | 0.0010 | +0.0064 | noise |
+| thermometer for columns with more than 5 distinct values | 0.98992 | -0.00005 ± 0.00004 - | 0.0011 | +0.0064 | worse (tiny) |
+| score-test base model alpha 2e-3 | 0.98983 | -0.00014 ± 0.00010 - | 0.0010 | +0.0065 | worse |
+
+## Round 3 plateau check
+
+After `r3_sp3_imp`, 10 runs in a row give no paired gain above 2 SE. Every direction in the round 3 brief was tried: shapes per group for flags chosen from the data (`formulir_login`, `judul_kosong`; noise or worse), stabilizing the score-test pairs (in-fold selection was already used; a separate pair penalty works, pairs per `indeks_google` group and stability selection do not), another transform for count columns (rank transform, noise; low-cardinality thresholds 5 and 10), and the ideas from the error analysis (regression imputation of the NaN columns, which works with pairs). Classification is at its plateau.
+
+## Round 3 final choice
+
+Both models converge on the full training set (GD stops on tolerance after 4,351 and 4,377 of 20,000 iterations). Shift check against test.csv: max KS over the 1,237 matrix columns 0.034 (same as round 2), predicted mean 0.502 (train) vs 0.491 (test), which matches the lower `indeks_google` rate in test (0.524 vs 0.536). The 30 score-test pairs are selected inside the training data. The imputation changes the base model that ranks them, so the two submissions share most but not all pairs (25 of 30 on the notebook training split).
+
+| Submission | Configuration | CV AUC | std | gap | vs round 2 (paired) | Reason |
+| --- | --- | --- | --- | --- | --- | --- |
+| `classification_1.csv` | round 2 submission 1 (thermometer 32 for columns with > 10 distinct values + `indeks_google` copy, L2 3e-3) + 30 score-test pairs with 8x L2 on the pair block + per-pattern regression imputation of the NaN columns | **0.98996** | 0.0011 | +0.0064 | +0.00097 ± 0.00022 vs sub 1, +0.00063 ± 0.00019 vs sub 2 | best confirmed model |
+| `classification_2.csv` | same with median imputation | 0.98975 | 0.0011 | +0.0065 | +0.00076 ± 0.00021 vs sub 1, +0.00041 ± 0.00017 vs sub 2 | second best, confirmed better than both round 2 files. Hedge in case the imputation regressions transfer worse to test (for example a different NaN pattern) |
+
+Both CSVs change and need to be uploaded again. Submission 1 vs submission 2: +0.00021 ± 0.00012 in paired folds.
+
+Public leaderboard after upload (30% of test, about 1,023 rows): submission 1 0.98805, submission 2 0.98781 (round 2: 0.98569 / 0.98834). The order of the two round 3 files matches CV (0.00024 public, 0.00021 CV). Submission 1 is 0.0024 above round 2 submission 1 (CV expects +0.0010 ± 0.0005, one sd of the paired fold differences scaled to 1,023 rows). Submission 2 is 0.0005 below round 2 submission 2 (CV expects +0.0004 ± 0.0004), about 2 sd low but within the public AUC noise. Nothing in this changes the CV choice. Kaggle allows 3 final picks; by CV the third is round 2 submission 2 (0.98934), reproducible from commit `5523bec`.
+
+## Round 4
+
+Same 15 folds as rounds 1 to 3. A change is real only when the paired difference exceeds 2 SE. Reference: `r3_sp3_imp` (0.98996, round 3 submission 1, configuration `B3` in `exp_cls.py`). Runs are grouped as `r4_*`.
+
+### R4 error analysis (OOF of `r3_sp3_imp`, all three seeds)
+
+- OOF AUC per seed 0.99003 / 0.98975 / 0.98997, log loss 0.124. Calibration by decile is close (predicted 0.034 vs observed 0.027 in the fourth decile, the worst one).
+- `indeks_google = 1` marks a phishing-heavy group (83.4% phishing, 11.8% when 0). The rows against that direction are legitimate sites with `indeks_google = 1` (713 rows, log loss 0.435) and phishing sites with `indeks_google = 0` (439 rows, 0.666). These 1,152 rows (14%) carry 60% of the log loss and 59% of the misordered positive-negative pairs. Within-group AUC: 0.981 (flag 1), 0.971 (flag 0).
+- The loss is concentrated: the 80 worst rows hold 30% of the misordered-pair endpoints, and 70 of them (87.5%) go against the flag. 49 rows are confidently wrong (p < 0.05 for phishing, > 0.95 for legitimate) on the seed-averaged OOF; 34 are confidently wrong in all three seeds and alone hold 17% of the misordered pairs. On average these 34 rows sit closer to the other class than to their own label (mean |z| 0.17 to 0.22 against the other class, 0.27 to 0.28 against their own), which looks like label noise that no per-feature model can rank.
+- Rows with a NaN or a sentinel are not worse than complete rows (AUC 0.9906 vs 0.9900). Per NaN column the log loss is 0.117 to 0.141, close to the 0.124 average.
+- Four columns change the sign of their univariate effect between the two flag groups (`panjang_kata_mentah`, `kata_terpendek_path`, `kata_terpanjang_host`, `rata_kata_path`). They already have their own shape per group through the thermometer copy.
+- The score-test pairs are already chosen after imputation: the base model that ranks them is fitted on the imputed matrix, and the products use the imputed values. No separate run is needed for that idea.
+
+### R4 cycle 1: wider pair pools, a shape for imputed values, L1 on the pairs (paired vs `r3_sp3_imp`)
+
+New options in `ClsPrep`: `pairs2_pool` / `pairs2_k` add a second pair stage scored with the same score test on the residuals of the model that already has the 30 first-stage pairs. Pool `thr` = (thermometer bit of a) x (scaled column b), so the slope of b changes above one cut of a; pool `nan` = (NaN indicator of a) x (scaled column b). `thr_imp` gives rows with an imputed value their own correction of that column's thermometer. `block_l1` (in `make_fp`) turns a share of one block's penalty into L1 through a per-column `l1_ratio` in `LogisticRegressionGD` (a scalar `l1_ratio` gives the same weights as before).
+
+| Run | CV | paired | std | gap | Decision |
+| --- | --- | --- | --- | --- | --- |
+| + 30 products (thermometer bit) x (column), pair-2 block with 8x L2 | 0.99007 | +0.00011 ± 0.00009 * | 0.0011 | +0.0065 | passes by a hair, needs confirmation |
+| + 10 products (NaN indicator) x (column) | 0.98994 | -0.00003 ± 0.00002 - | 0.0011 | +0.0064 | worse: the NaN rate is the same in both classes, an imputed row needs no own slope |
+| imputed rows get their own thermometer correction | 0.98991 | -0.00005 ± 0.00007 | 0.0011 | +0.0065 | noise: the imputed value already lands on the right part of the shape |
+| half of the pair-block penalty as L1 | 0.98981 | -0.00015 ± 0.00014 - | 0.0011 | +0.0060 | worse: sparse pairs lose more than they save |
+
+### R4 cycle 2: elastic net, L1 pair selection, and confirming the bit x column pool (paired vs `r3_sp3_imp`)
+
+Pool `thr2` = (thermometer bit of a) x (thermometer bit of b), a quadrant indicator like two tree splits; only the best cut pair of each column pair is a candidate. Because a product of two bits is binary, the score statistic of every candidate comes from two matrix products (r'V and w'V, with w'V² = w'V), so the 600,000 candidates take seconds.
+
+| Run | CV | paired | std | gap | Decision |
+| --- | --- | --- | --- | --- | --- |
+| elastic net on the whole model, l1_ratio 0.05 | 0.99000 | +0.00004 ± 0.00009 | 0.0011 | +0.0058 | noise, smaller gap |
+| 100 score-test pairs with an L1-only pair block (L1 picks the pairs) | 0.98932 | -0.00064 ± 0.00022 - | 0.0012 | +0.0059 | worse: the score-test cut at 30 is a better selector than L1 |
+| bit x column pool, 60 products | **0.99016** | +0.00019 ± 0.00014 * | 0.0011 | +0.0067 | real. +0.00009 ± 0.00009 vs 30 products |
+| bit x bit pool (`thr2`), 30 quadrant products | 0.99001 | +0.00005 ± 0.00002 * | 0.0010 | +0.0064 | real but tiny; -0.00006 ± 0.00008 vs the bit x column pool |
+| bit x column pool, 30 products with 16x the L2 | 0.99005 | +0.00008 ± 0.00005 * | 0.0011 | +0.0065 | real, -0.00003 ± 0.00004 vs 8x |
+
+The bit x column products are the classification analogue of the varying-coefficient term that worked in regression: the slope of one column changes above a cut of another. More products help (30 → 60), so the pool size is pushed further in the next cycle.
+
+### R4 cycle 3: pool size, shrinkage, diversity, and pair weights per index group (paired vs `r3_sp3_imp`)
+
+| Run | CV | paired | std | gap | Decision |
+| --- | --- | --- | --- | --- | --- |
+| the same 30 pairs get their own weights for `indeks_google = 1` (`split_what='thermo_pair'`, selection stays global) | 0.98996 | +0.00000 ± 0.00006 | 0.0010 | +0.0065 | noise: the pairs act the same in both index groups |
+| bit x column pool, 100 products | **0.99024** | +0.00027 ± 0.00015 * | 0.0011 | +0.0068 | real. +0.00008 ± 0.00005 vs 60 products |
+| bit x column pool, 60 products with 16x the L2 | 0.99012 | +0.00016 ± 0.00009 * | 0.0010 | +0.0065 | real, -0.00004 ± 0.00005 vs 8x (noise) |
+| 60 products, best cut of a per column pair only (`thr_best`) | 0.99018 | +0.00022 ± 0.00007 * | 0.0010 | +0.0067 | real, +0.00002 ± 0.00009 vs plain 60 (noise): near-copies of one interaction cost nothing |
+
+The gain keeps growing with the pool (30: +0.00011, 60: +0.00019, 100: +0.00027) while the gap rises slowly (0.0065 → 0.0068).
+
+### R4 cycle 4: pushing the pool size (paired vs `r3_sp3_imp` and vs the previous size)
+
+| Run | CV | paired vs `r3_sp3_imp` | paired vs previous size | std | gap | Decision |
+| --- | --- | --- | --- | --- | --- | --- |
+| bit x column pool, 150 products (`P150`) | **0.99030** | +0.00034 ± 0.00015 * | +0.00007 ± 0.00005 * vs 100 | 0.0011 | +0.0069 | real. New reference `r4_p2_thr150` |
+| bit x column pool, 200 products | 0.99033 | +0.00037 ± 0.00014 * | +0.00003 ± 0.00005 vs 150 | 0.0010 | +0.0071 | noise: the pool stops paying at about 150 |
+
+### R4 cycle 5: tuning around `P150` (paired vs `r4_p2_thr150`)
+
+| Run | CV | paired | std | gap | Decision |
+| --- | --- | --- | --- | --- | --- |
+| elastic net l1_ratio 0.05 on the whole model | 0.99034 | +0.00004 ± 0.00009 | 0.0011 | +0.0063 | noise, the smallest gap of round 4 |
+| 16x the L2 on the bit x column block | 0.99026 | -0.00004 ± 0.00005 | 0.0010 | +0.0067 | noise |
+| alpha 4e-3 | 0.99031 | +0.00000 ± 0.00005 | 0.0011 | +0.0064 | noise |
+| without the 30 first-stage pairs | 0.98988 | -0.00042 ± 0.00019 - | 0.0012 | +0.0066 | worse: the bit x column products do not replace the raw pairs |
+| best cut of a per column pair only | 0.99035 | +0.00005 ± 0.00012 | 0.0010 | +0.0070 | noise |
+| 300 products | 0.99036 | +0.00006 ± 0.00008 | 0.0010 | +0.0073 | noise, larger gap |
+| 4x the L2 on the bit x column block | 0.99028 | -0.00002 ± 0.00005 | 0.0011 | +0.0072 | noise |
+| alpha 2e-3 | 0.99021 | -0.00009 ± 0.00007 - | 0.0011 | +0.0076 | worse |
+| score-test base models with alpha 5e-3 for both stages | **0.99046** | +0.00015 ± 0.00013 * | 0.0011 | +0.0067 | real. 11 of 15 folds better, repeat means +0.00017 / +0.00015 / +0.00013. New reference `r4_p150_pa5e-3` (`PA5`) |
+
+The base model that ranks the candidates was fitted with the same alpha as the final model (3e-3). With 150 second-stage products, smoother residuals (alpha 5e-3) rank the candidates better; in round 3, with only the 30 first-stage pairs, the same change was noise.
+
+### R4 cycle 6: around `PA5`, then the plateau runs on `PB`
+
+Paired vs `r4_p150_pa5e-3` (`PA5`):
+
+| Run | CV | paired | std | gap | Decision |
+| --- | --- | --- | --- | --- | --- |
+| elastic net l1_ratio 0.05 | 0.99049 | +0.00003 ± 0.00009 | 0.0011 | +0.0061 | noise, smaller gap |
+| score-test base models at alpha 1e-2 | 0.99051 | +0.00005 ± 0.00012 | 0.0011 | +0.0064 | noise |
+| 200 bit x column products | **0.99053** | +0.00008 ± 0.00003 * | 0.0011 | +0.0068 | real (a small but very steady gain; on `P150` the same step was noise). New reference `r4_pa5_200` (`PB`) |
+| alpha 4e-3 | 0.99044 | -0.00001 ± 0.00006 | 0.0011 | +0.0062 | noise |
+| best cut of a per column pair only | 0.99045 | -0.00001 ± 0.00010 | 0.0010 | +0.0069 | noise |
+
+Paired vs `r4_pa5_200` (`PB`):
+
+| Run | CV | paired | std | gap | Decision |
+| --- | --- | --- | --- | --- | --- |
+| `PA5`, alpha 4e-3 (finished after `PB`) | 0.99044 | -0.00009 ± 0.00008 - | 0.0011 | +0.0062 | worse |
+| `PA5`, best cut per column pair (finished after `PB`) | 0.99045 | -0.00008 ± 0.00012 | 0.0010 | +0.0069 | noise |
+| elastic net l1_ratio 0.05 on the whole model (`r4_pb_en`) | **0.99056** | +0.00003 ± 0.00009 | 0.0011 | +0.0062 | equal CV, gap 0.0062 instead of 0.0068, and sparser weights: preferred under the tie rule |
+| 300 products | 0.99053 | +0.00000 ± 0.00007 | 0.0010 | +0.0070 | noise, larger gap |
+| elastic net l1_ratio 0.1 | 0.99046 | -0.00008 ± 0.00015 | 0.0012 | +0.0057 | noise; -0.00010 ± 0.00007 vs l1_ratio 0.05 |
+| elastic net l1_ratio 0.05 at alpha 4e-3 | 0.99046 | -0.00007 ± 0.00015 | 0.0012 | +0.0056 | noise |
+| 45 first-stage pairs | 0.99049 | -0.00004 ± 0.00011 | 0.0011 | +0.0070 | noise |
+| median imputation (`r4_pb_med`) | 0.99037 | -0.00016 ± 0.00014 - | 0.0011 | +0.0068 | worse than pattern imputation, as in round 3, but +0.00062 ± 0.00017 vs round 3 submission 2 and +0.00041 ± 0.00016 vs round 3 submission 1: the imputation hedge |
+| 48 bins | 0.99045 | -0.00008 ± 0.00011 | 0.0011 | +0.0072 | noise |
+| score-test base models at alpha 1e-2 | 0.99054 | +0.00001 ± 0.00014 | 0.0010 | +0.0065 | noise |
+
+## Round 4 plateau check (classification)
+
+After `r4_pa5_200`, 10 runs in a row give no paired gain above 2 SE (alpha 4e-3 and best cut on `PA5`, elastic net 0.05 / 0.1 / 0.05 at alpha 4e-3, 300 products, 45 first-stage pairs, median imputation, 48 bins, base-model alpha 1e-2). Every direction of the round 4 brief was tried: confident predictions against `indeks_google` (analysed: 34 consistently wrong rows look like the other class, label noise beyond a per-feature model), pairs chosen after imputation (already the case in round 3), pairs with NaN indicators (worse) and between thermometer bins (bit x bit: tiny; bit x column: the gain of the round), L1 / elastic net on the pair block (worse) and on the whole model (equal CV, smaller gap), and a separate thermometer for imputed values (noise). Ideas from the error analysis (pair weights per index group, pool size and diversity, base-model smoothing for the score test) were tried too. Classification is at its plateau.
+
+## Round 4 final choice
+
+Both models converge on the full training set (GD stops on tolerance after 4,139 and 4,349 of 20,000 iterations). The elastic net sets 404 of the 1,437 weights to zero. Shift check against test.csv: max KS over the 1,437 matrix columns 0.034 (same as rounds 2 and 3), predicted mean 0.502 (train) vs 0.492 (test), in line with the lower `indeks_google` rate in test (0.524 vs 0.536). The two submissions share 26 of the 30 first-stage pairs and 170 of the 200 bit x column products; the columns used most in the products are `rasio_digit_url`, `jumlah_hyperlink`, `rasio_hyperlink_eksternal`, `rasio_digit_host`, `petunjuk_phishing`, and `peringkat_halaman`.
+
+| Submission | Configuration | CV AUC | std | gap | vs round 3 (paired) | Reason |
+| --- | --- | --- | --- | --- | --- | --- |
+| `classification_1.csv` | round 3 submission 1 (thermometer 32 + `indeks_google` copy, 30 score-test pairs at 8x L2, per-pattern imputation) + score-test base models at alpha 5e-3 + 200 (thermometer bit) x (column) products at 8x L2; elastic net alpha 3e-3, l1_ratio 0.05 | **0.99056** | 0.0011 | +0.0062 | +0.00059 ± 0.00017 vs sub 1, +0.00081 ± 0.00019 vs sub 2 | best CV among equals, smallest gap, sparser |
+| `classification_2.csv` | same features with median imputation, L2 alpha 3e-3 | 0.99037 | 0.0011 | +0.0068 | +0.00041 ± 0.00016 vs sub 1, +0.00062 ± 0.00017 vs sub 2 | imputation and penalty hedge, confirmed better than both round 3 files |
+
+Both CSVs change and need to be uploaded again. Submission 1 vs submission 2: +0.00019 ± 0.00015 in paired folds. By CV the third final pick is round 3 submission 1 (0.98996), already uploaded.
