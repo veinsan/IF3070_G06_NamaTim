@@ -19,7 +19,7 @@ The work is graded on mandatory items plus up to 20 bonus points. Five people sh
 
 | Goal | Metric | Target |
 | --- | --- | --- |
-| Complete every mandatory item | Functional requirements FR-01 to FR-17 verified | 17 of 17 |
+| Complete every mandatory item | Functional requirements FR-01 to FR-20 verified | 20 of 20 |
 | Complete every bonus item | Bonus points earned | 20 of 20 (the cap) |
 | Rank high on Kaggle | Leaderboard score `0.7 * AUC_norm + 0.3 * RMSE_norm` (`KAGGLE.md` section 3) | Rank 1–3 (5 points) |
 | Stay reproducible | Rerunning the notebook on a fresh kernel recreates the submitted Kaggle files | Identical files |
@@ -60,13 +60,16 @@ The work is graded on mandatory items plus up to 20 bonus points. Five people sh
 ### Models
 
 - **FR-07** Decision Tree Learning from scratch using **C4.5**. It handles numeric features, categorical features, and null values, following lectures [10] to [13]: gain ratio, threshold splits for numeric attributes, fractional handling of missing values, and post-pruning.
-- **FR-08** Logistic Regression from scratch with L1, L2, and Elastic Net regularization, trained by maximum likelihood as in lecture [16]. (Chosen over KNN, see `ARCHITECTURE.md` decision A-2.)
+- **FR-08** Logistic Regression from scratch with L1, L2, and Elastic Net regularization, trained by maximum likelihood as in lecture [16].
 - **FR-09** Naive Bayes from scratch, following lecture [5]: probabilities from counts with Laplace smoothing. A Gaussian likelihood for numeric features is cited.
 - **FR-10** FR-07 to FR-09 are also built with scikit-learn and compared with the from-scratch versions. The tree comparison uses `DecisionTreeClassifier(criterion='entropy', ccp_alpha=...)`.
 - **FR-11** Linear Regression from scratch for the regression task. Training uses batch or mini-batch gradient descent. It supports L2 and L1 regularization. Numeric features are standardized before training. The bias term is not regularized. The normal equation may be added as a comparator.
 - **FR-12** Linear Regression is compared with scikit-learn `LinearRegression`, `Ridge`, and `Lasso` using at least MAE, RMSE, and R², with visualizations such as predicted versus actual and a residual plot.
 - **FR-13** Every model can be saved to a file and loaded back.
 - **FR-14** At least one Kaggle submission exists for each competition, and the notebook reproduces it. Each file has columns `id,target` with every test `id` exactly once. Classification `target` is a phishing probability, regression `target` is a rating (`KAGGLE.md` section 2).
+- **FR-18** SVM from scratch, following lectures [17] to [19]: soft margin with penalty `C`, dual form with linear, polynomial, and RBF kernels, and a cited from-scratch solver. Added 2026-11-28 (Q-10).
+- **FR-19** KNN from scratch, following lecture [4] and [21]: Euclidean, Manhattan, and Minkowski distance, majority and distance-weighted voting, `k` chosen on validation data. Added 2026-11-28.
+- **FR-20** FR-18 and FR-19 are compared with scikit-learn `SVC` and `KNeighborsClassifier`, and both can be Kaggle classification models.
 
 ### Deliverables
 
@@ -78,7 +81,7 @@ The work is graded on mandatory items plus up to 20 bonus points. Five people sh
 
 | ID | Requirement | Points | Owner |
 | --- | --- | --- | --- |
-| FR-B1 | Kaggle leaderboard rank using only from-scratch KNN, DTL, Logistic Regression, or Naive Bayes, with no ensemble. Leaderboard name equals the group name. | 1–5 | Riantama |
+| FR-B1 | Kaggle leaderboard rank using one from-scratch model that the spec or its references explain (`CONSTRAINT.md` section 1, Q-10), with no ensemble. Leaderboard name equals the group name. | 1–5 | Riantama |
 | FR-B2 | Image of the decision tree branches, with a parameter for the top-N branches shown. | 2 | Mishael |
 | FR-B3 | Video of the log-loss contour lines and the (θ₀, θ₁) trajectory during training. | 2 | Irghi |
 | FR-B4 | Graph image of the relationship between features and the class variable in Naive Bayes. | 2 | Levina |
@@ -97,9 +100,10 @@ The spec also lists "Plis baca lorenya" for 100 obrigado. It carries no points. 
 
 ## 7. Scope
 
-- **In scope** — FR-01 to FR-17, FR-B1 to FR-B6, the report, the README, and the release.
-- **Out of scope** — KNN (not chosen; it would only matter as an extra Kaggle candidate, see Q-08), SVM (in the references but not required), any ensemble, neural networks, a web or CLI application, and deployment.
-- **Open questions** — Tracked as Q-01 to Q-08 in `TODO.md`. Each one names who asks it on the Teams assignment post.
+- **In scope** — FR-01 to FR-20, FR-B1 to FR-B6, the report, the README, and the release.
+- **Out of scope** — ID3 and CART as extra trees (the spec asks for one DTL algorithm), any ensemble, neural networks, a web or CLI application, and deployment.
+- **Open questions** — Tracked as Q-01 to Q-10 in `TODO.md`. Each one names who asks it on the Teams assignment post.
 - **Changes**
   - 2026-11-13 — C4.5 chosen for DTL. Logistic Regression chosen over KNN. Riantama owns the data pipeline and both Kaggle competitions. Project documents are written in English.
   - 2026-11-16 — Kaggle competitions opened. Q-01 answered: binary phishing classification and player rating regression. `KAGGLE.md` added.
+  - 2026-11-28 — An assistant said SVM from scratch is expected because it is in the references (Q-10). The scope now covers every algorithm in the reference list: SVM and KNN join Logistic Regression. Riantama owns both. Any algorithm a reference explains may be a Kaggle model, for classification and regression, except ensembles.

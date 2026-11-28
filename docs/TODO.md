@@ -10,7 +10,7 @@ Update this table whenever a task changes to **Done**.
 
 | Owner | Points done | Points total |
 | --- | --- | --- |
-| Riantama | 10 | 34 |
+| Riantama | 10 | 53 |
 | Mishael | 0 | 21 |
 | Irghi | 0 | 21 |
 | Levina | 0 | 21 |
@@ -21,7 +21,7 @@ Update this table whenever a task changes to **Done**.
 | ID | Task | Owner | Pts | Status | Next step or verification |
 | --- | --- | --- | --- | --- | --- |
 | S-00 | Project documents | Riantama | — | Done | Files exist in `docs/` and `CLAUDE.md`. Team review still pending. |
-| S-01 | Scaffold folders, `requirements.txt`, `src/models/base.py` | Riantama | 2 | Pending | Create on `chore/project-setup` after the first commit. |
+| S-01 | Scaffold folders, `requirements.txt`, `src/models/base.py` | Riantama | 2 | Pending | Create `chore/project-setup` from the latest `main` when starting (`WORKFLOW.md`). |
 
 ## M1 — Core models (Sun 22 Nov 2026)
 
@@ -65,6 +65,11 @@ Update this table whenever a task changes to **Done**.
 | K-01 | Kaggle classification | Riantama | 5 | Done | Single from-scratch LR in `src/kaggle/models.py` (own Kaggle models, `src/models/` untouched). Round 4 (2026-11-20), repeated stratified 5-fold x3 CV AUC: submission 1 (round 3 submission 1 features + score-test base models at alpha 5e-3 + a second score-test stage of 200 (thermometer bit) x (column) varying-coefficient products at 8x L2; elastic net alpha 3e-3, l1_ratio 0.05) 0.99056 ± 0.0011, gap +0.0062, +0.00059 ± 0.00017 (2 SE) over round 3 submission 1 and +0.00081 ± 0.00019 over round 3 submission 2; submission 2 (same features, median imputation, L2) 0.99037 ± 0.0011, +0.00041 ± 0.00016 / +0.00062 ± 0.00017 over the round 3 files. Round 3: CV 0.98996 / 0.98975, public 0.98805 / 0.98781. Best C4.5 0.969, best NB 0.948. Plateau: 10 runs after the best gave no paired gain > 2 SE. Log in `output/experiments/classification_log.md` (section Round 4). |
 | K-02 | Kaggle regression | Riantama | 3 | Done | From-scratch GD Linear Regression (Q-03 strict reading). Round 4 (2026-11-20), repeated 5-fold x3 CV RMSE: submission 1 (GD L1 2e-4) 0.37678 ± 0.006, submission 2 (GD L2 1e-5) 0.37927, baseline 6.9676; -0.01132 ± 0.00086 (2 SE, all 15 folds better) over round 3 submission 1 and -0.00985 ± 0.00116 over round 3 submission 2 (round 3: CV 0.38811 / 0.38912, public 0.39733 / 0.39743). Round 4 treats a zero market value or wage as missing (77 no-club rows had been extreme leverage points, -0.0063) and adds varying-coefficient terms (thermometer bits of a x scaled b): 8 fixed pairs (age slope varies with potential, reactions, and money; potential and reactions slopes vary with age and with each other) plus 4 pairs chosen in the training data by a score test (-0.0050 together with the doubled L1). GD L2 matches the normal equation (max prediction difference 7.1e-5). Plateau: 11 runs after the best gave no paired gain > 2 SE; ablations show the round 3 features are not fragile. Log in `output/experiments/regression_log.md` (section Round 4). |
 | K-03 | Submissions and reproducibility check | Riantama | 2 | Done | Round 4 rewrote all four files in `output/submissions/` (`classification_1/2.csv`, `regression_1/2.csv`), each validated against `sample_submission.csv` (`tests/test_kaggle_submit.py`). `python -m src.kaggle.submit` and a fresh-kernel `python -m nbconvert --execute` of `src/experiments/kaggle_classification.ipynb` and `kaggle_regression.ipynb` write byte-identical files (sha256 in `output/experiments/submission_hashes_script.sha`). The four round 4 files still have to be uploaded by the user (agent does not submit). Up to 3 final picks per competition, chosen by CV: both round 4 files plus the third-best CV file already uploaded (round 3 submission 1 in both competitions). The leaderboard team name is checked at upload time under Q-09. |
+| V-01 | SVM core | Riantama | 6 | Pending | Added 2026-11-28 (Q-10). Rules in `CONSTRAINT.md` section 2. Watch memory: an RBF kernel matrix on 8,021 rows is about 0.5 GB in float64. |
+| V-02 | SVM save/load and scikit-learn comparison | Riantama | 3 | Pending | After V-01 and D-06. |
+| KN-01 | KNN core | Riantama | 3 | Pending | Added 2026-11-28. Check against the exercise in lecture [4]. |
+| KN-02 | KNN save/load and scikit-learn comparison | Riantama | 2 | Pending | After KN-01 and D-06. |
+| K-04 | Kaggle classification round 5: SVM and KNN | Riantama | 3 | Pending | After V-01 and KN-01. Try RBF and polynomial SVM over `C` and `gamma`, and KNN with distance weighting over `k`, metric, and feature subsets ranked by information gain [21]. KNN suffers from irrelevant features [21], so selection runs inside the CV folds. |
 | C-01 | Bonus: cost-sensitive classification | Levina | 5 | Pending | Positive class is phishing (1). A False Negative (phishing that gets through) costs twice a False Positive. Lecture [14] covers attribute measurement cost, not misclassification cost, so it does not apply here. |
 | N-01 | Assemble the final notebook | Riantama | 3 | Pending | Download the template from the spec link first. |
 | X-04 | Curate `output/` | Tiara | 2 | Pending | After N-01. |
@@ -78,7 +83,8 @@ Update this table whenever a task changes to **Done**.
 | R-03 | Report: Logistic Regression | Irghi | 2 | Pending | — |
 | R-04 | Report: Naive Bayes and cost-sensitive | Levina | 2 | Pending | — |
 | R-05 | Report: Linear Regression | Tiara | 2 | Pending | — |
-| R-06 | Report assembly and PDF export | Levina | 2 | Pending | Needs R-01 to R-05 and X-02. |
+| R-07 | Report: SVM and KNN | Riantama | 2 | Pending | — |
+| R-06 | Report assembly and PDF export | Levina | 2 | Pending | Needs R-01 to R-05, R-07, and X-02. |
 | X-02 | Generative AI form and task division section | Irghi | 2 | Pending | — |
 | X-03 | `README.md` | Tiara | 2 | Pending | After N-01. |
 | X-01 | Release and Edunex submission | Mishael | 1 | Pending | Tag number depends on Q-05. |
@@ -91,10 +97,11 @@ Ask these as comments on the assignment post in Teams. The assistants do not ans
 | --- | --- | --- | --- | --- |
 | Q-01 | What is the real dataset? The story says phishing and football, the dataset section says lodging cancellations. | Sets the target type, the positive class for C-01, and whether classification is binary. | Riantama | Answered 2026-11-16 by the Kaggle pages: binary phishing classification and player rating regression. See `KAGGLE.md`. |
 | Q-02 | Which algorithms count for the optimization bonus? The spec says "poin 2–4" in one place and "poin 2–5" in another. Does it apply to Naive Bayes, and what counts as "not taught in class"? | Decides L-05, B-04, and G-05, worth 6 points. | Irghi | Partly answered 2026-11-28: the lecture slides and videos list the taught methods (`CONSTRAINT.md` section 6). Still open: the "poin 2–4" versus "2–5" range and whether Naive Bayes counts. |
-| Q-03 | Which models are allowed for the regression Kaggle bonus? The allowed list names only classifiers. | Decides K-02. Current assumption: from-scratch Linear Regression. | Riantama | Open |
+| Q-03 | Which models are allowed for the regression Kaggle bonus? The allowed list names only classifiers. | Decides K-02. Current assumption: from-scratch Linear Regression. Team reading since 2026-11-28: any regression algorithm in the references (`CONSTRAINT.md` section 1), such as KNN regression [21] or a regression tree [23]. Confirm on Teams. | Riantama | Open |
 | Q-04 | Which libraries are allowed outside the from-scratch classes: scikit-learn for preprocessing and PCA, imbalanced-learn, graphviz, networkx, ffmpeg, pandas? | Decides D-03 to D-05 and the three visual bonuses. The Kaggle submissions no longer depend on it: since round 2 the regression position imputer is the from-scratch `SoftmaxRegressionGD`, and no submitted pipeline fits a scikit-learn model. | Riantama | Open |
 | Q-05 | Is the release tag `v1.0` or `v2.0`? "X is the milestone number." | Decides X-01. | Mishael | Open |
 | Q-06 | Does "model must be saved and loaded" apply to every model or only Linear Regression? | Current assumption: every model. | Tiara | Open |
 | Q-07 | Is one final notebook expected, or one per task? | Check the template first. Decides N-01. | Riantama | Open |
-| Q-08 | May a group implement both Logistic Regression and KNN and use KNN on Kaggle? | Only matters if KNN becomes an extra Kaggle candidate. Out of scope for now. | Riantama | Open |
+| Q-08 | May a group implement both Logistic Regression and KNN and use KNN on Kaggle? | Decides whether KNN can be a Kaggle model. | Riantama | Answered 2026-11-28: KNN is in the spec's allowed bonus list and in the references, and Q-10 puts every reference algorithm in scope. KNN is built (KN-01). |
 | Q-09 | The Kaggle team name format is `[GXX]-[Nama Kelompok]`. Are the brackets literal (`[G06]-[NamaTim]`) or placeholders (`G06-NamaTim`)? | The leaderboard bonus identifies groups by name. Check the team name when uploading the K-03 files. | Riantama | Open |
+| Q-10 | May SVM from scratch be used? It is in the references but not in the bonus paragraph. | Decides V-01, V-02, and K-04. | Riantama | Answered 2026-11-28 by an assistant in a private chat: SVM is expected ("malah harus"). The team extends the answer to every algorithm a reference explains. Repeat the question on the Teams post, covering that extension, so the answer is on record. |

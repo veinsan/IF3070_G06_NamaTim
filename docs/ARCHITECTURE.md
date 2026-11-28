@@ -27,6 +27,8 @@ src/
     logistic_regression.py   # LogisticRegressionScratch        (Irghi)
     naive_bayes.py           # NaiveBayesScratch                (Levina)
     linear_regression.py     # LinearRegressionScratch          (Tiara)
+    svm.py                   # SVMScratch                       (Riantama)
+    knn.py                   # KNNScratch                       (Riantama)
   viz/
     tree_plot.py             # tree image, top-N                (Mishael)
     logloss_video.py         # contour and trajectory video     (Irghi)
@@ -77,6 +79,8 @@ class <Model>:
 - `DecisionTreeC45` and `NaiveBayesScratch` take `categorical_features: list[int]` (column indexes). `DecisionTreeC45` accepts `NaN` in `X` at fit and predict time.
 - `LogisticRegressionScratch` and `LinearRegressionScratch` receive numeric, imputed, standardized arrays. Both take `penalty` (`None`, `"l1"`, `"l2"`, and for logistic regression `"elasticnet"`), `alpha`, and `batch_size`. Logistic regression also takes `l1_ratio`.
 - `LogisticRegressionScratch` stores the parameter history per iteration in `history_` for the video.
+- `SVMScratch` takes `C`, `kernel` (`"linear"`, `"poly"`, `"rbf"`), `degree`, `gamma`, `tol`, `max_iter`, and `random_state`. It also exposes `decision_function(X)` and stores `support_` and `dual_coef_`.
+- `KNNScratch` takes `k`, `metric` (`"euclidean"`, `"manhattan"`, `"minkowski"`), `p`, and `weights` (`"uniform"`, `"distance"`). It receives scaled arrays.
 - Bonus entry points: `plot_tree(model, top_n: int, path: str)`, `make_loss_video(model, X, y, path: str)`, `plot_nb_graph(model, feature_names: list[str], path: str)`.
 - Classification is binary (Q-01 answered, `KAGGLE.md`). `classes_` is `[0, 1]`, so `predict_proba(X)[:, 1]` is the phishing probability that goes into the submission. No multiclass scheme is needed.
 - The classification data is all numeric, so `categorical_features` is empty there. The regression data has three categorical columns (`posisi_utama`, `kaki_dominan`, `tipe_badan`), which the pipeline one-hot encodes before Linear Regression.
@@ -86,10 +90,11 @@ class <Model>:
 | ID | Decision | Alternatives considered | Reason |
 | --- | --- | --- | --- |
 | A-1 | DTL uses C4.5 | CART: mirrors scikit-learn but its null handling must be designed from nothing. ID3: categorical only, so it needs extensions anyway. | C4.5 matches the lecture videos on continuous attributes, missing values, gain ratio, and overfitting. The spec asks to follow the lectures first. |
-| A-2 | Logistic Regression instead of KNN | KNN: simpler, but it has no bonus item. | The 2-point video bonus exists only for Logistic Regression, and the goal is 20 of 20. |
+| A-2 | Logistic Regression for the spec's "LogReg or KNN" choice, and KNN built as well | Logistic Regression only (the 2026-11-13 decision). | The 2-point video bonus exists only for Logistic Regression. Since 2026-11-28 every algorithm in the references is in scope (A-6), so KNN is added. |
 | A-3 | Riantama owns the data pipeline and both Kaggle competitions | Kaggle only, with the pipeline split among four members. | Pipeline quality drives the Kaggle score, and this keeps the other four packages equal. |
 | A-4 | One person assembles the final notebook | Everyone edits one notebook. | `.ipynb` files merge badly. Owners hand over importable code and a working notebook in `src/experiments/`. |
-| A-5 | `main`, `dev`, and feature branches | Trunk only. | Five people work in parallel, and `main` must stay releasable. Details in `WORKFLOW.md`. |
+| A-6 | SVM and KNN from scratch, owned by Riantama | Stay with the algorithms named in the spec description. | An assistant said on 2026-11-28 that SVM from scratch is expected because it is in the references (Q-10). Both models also widen the Kaggle model search. |
+| A-5 | `main` and short-lived feature branches, no `dev` (changed 2026-11-28) | `main`, `dev`, and feature branches created up front. | Branches created early fell behind `main`, and `dev` added a merge step without adding safety. Each member creates a branch from the latest `main` when a task starts and opens a pull request into `main` with one approval. Details in `WORKFLOW.md`. |
 
 ## Implementation Plan
 
@@ -137,14 +142,20 @@ Model tasks use toy data and `sklearn.datasets` for their tests, so they do not 
 | K-01 | Kaggle classification: model choice and tuning with from-scratch models | Riantama | 5 | M3 | D-03 to D-06, T-03, L-02, B-01 | The chosen single model and its local validation score are recorded. Every rule in `CONSTRAINT.md` holds. |
 | K-02 | Kaggle regression: tuning | Riantama | 3 | M3 | D-03 to D-06, G-02, Q-03 | The chosen single model and its local validation score are recorded. |
 | K-03 | Submissions and reproducibility check | Riantama | 2 | M3 | K-01, K-02 | A fresh-kernel rerun writes files identical to the submitted ones. The leaderboard name equals the group name. |
-| N-01 | Assemble the final notebook from the template | Riantama | 3 | M3 | T-04, T-05, L-03 to L-05, B-02 to B-04, C-01, G-04, G-05, K-03 | "Restart and run all" finishes without errors, and every FR in `PRD.md` has a visible section. |
+| V-01 | SVM core: soft margin, dual with linear, polynomial, and RBF kernels, from-scratch solver (lectures [17] to [19]) | Riantama | 6 | M3 | S-01 | On a separable toy set, every support vector satisfies y(w·x + b) ≈ 1. On toy data, accuracy is within 2 points of scikit-learn `SVC` with the same kernel and `C`. The solver source is cited. |
+| V-02 | SVM save and load, scikit-learn comparison | Riantama | 3 | M3 | V-01, D-06 | A loaded model predicts the same as before saving. The comparison table and figure are in `output/`. |
+| KN-01 | KNN core: distances, majority and distance-weighted voting (lecture [4], [21]) | Riantama | 3 | M3 | S-01 | On the lecture exercise in [4], the distances and the k = 5 class match the slide. Predictions match scikit-learn `KNeighborsClassifier` with the same settings on toy data. |
+| KN-02 | KNN save and load, scikit-learn comparison | Riantama | 2 | M3 | KN-01, D-06 | A loaded model predicts the same as before saving. The comparison table and figure are in `output/`. |
+| K-04 | Kaggle classification round 5: SVM and KNN candidates | Riantama | 3 | M3 | V-01, KN-01, K-01 | Each candidate runs on the same repeated CV folds as the current finals. A submission changes only on a paired win of at least 2 SE. Every rule in `CONSTRAINT.md` holds. |
+| N-01 | Assemble the final notebook from the template | Riantama | 3 | M3 | T-04, T-05, L-03 to L-05, B-02 to B-04, C-01, G-04, G-05, V-02, KN-02, K-03, K-04 | "Restart and run all" finishes without errors, and every FR in `PRD.md` has a visible section. |
 | X-04 | Curate `output/`: metrics tables, figures, saved models, submissions | Tiara | 2 | M3 | N-01 | Every figure used in the report exists in `output/` under the naming rule in `DESIGN.md`. |
 | R-01 | Report: problem description, cleaning and preprocessing, Kaggle | Riantama | 2 | M4 | D-05, K-03 | Sections are in the shared report draft. |
 | R-02 | Report: DTL section | Mishael | 2 | M4 | T-05 | Covers class and function descriptions with source code, plus comparison analysis and figures. |
 | R-03 | Report: Logistic Regression section | Irghi | 2 | M4 | L-05 | Same coverage as R-02. |
 | R-04 | Report: Naive Bayes and cost-sensitive sections | Levina | 2 | M4 | B-04, C-01 | Same coverage as R-02, plus the cost analysis. |
 | R-05 | Report: Linear Regression section | Tiara | 2 | M4 | G-05 | Same coverage as R-02. |
-| R-06 | Report assembly: cover, conclusions and suggestions, references, PDF export | Levina | 2 | M4 | R-01 to R-05, X-02 | One PDF in `docs/` contains all seven components from FR-16. |
+| R-07 | Report: SVM and KNN sections | Riantama | 2 | M4 | V-02, KN-02 | Same coverage as R-02. |
+| R-06 | Report assembly: cover, conclusions and suggestions, references, PDF export | Levina | 2 | M4 | R-01 to R-05, R-07, X-02 | One PDF in `docs/` contains all seven components from FR-16. |
 | X-02 | Collect the Generative AI usage form and the task division section | Irghi | 2 | M4 | — | Every member's entries are in the form. The task division matches `TEAM.md`. |
 | X-03 | `README.md`: description, setup, run steps, task division | Tiara | 2 | M4 | N-01 | A teammate follows the README on a clean environment and runs the notebook. |
 | X-01 | Release: repository public, tag, Edunex submission | Mishael | 1 | M4 | R-06, X-03 | The release link opens in a logged-out browser and is submitted on Edunex. Tag number pending Q-05. |

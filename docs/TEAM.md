@@ -1,6 +1,6 @@
 # TEAM — G06 NamaTim
 
-> **Last updated** 2026-11-13 · Task details are in `ARCHITECTURE.md`. Status is in `TODO.md`. Branches are in `WORKFLOW.md`.
+> **Last updated** 2026-11-28 · Task details are in `ARCHITECTURE.md`. Status is in `TODO.md`. Branches are in `WORKFLOW.md`.
 
 ## Members
 
@@ -10,7 +10,7 @@
 | Irghi Satya Priangga | 18224041 | Logistic Regression |
 | Levina Nathania Bunardi | 18224057 | Naive Bayes and cost-sensitive classification |
 | Tiara Kusuma Wardhani | 18224059 | Linear Regression |
-| Riantama Putra | 18224061 | Data pipeline, Kaggle, notebook integration |
+| Riantama Putra | 18224061 | Data pipeline, Kaggle, notebook integration, SVM, KNN |
 
 The four algorithm packages carry the same effort. The names were assigned in NIM order, so two members can swap whole packages if both agree. Record the swap here and in `TODO.md`.
 
@@ -18,7 +18,7 @@ The four algorithm packages carry the same effort. The names were assigned in NI
 
 Effort points are relative estimates, used only to keep the split fair.
 
-### Riantama Putra — 34 points
+### Riantama Putra — 53 points
 
 | Tasks | Work | Pts |
 | --- | --- | --- |
@@ -26,7 +26,11 @@ Effort points are relative estimates, used only to keep the split fair.
 | D-01 to D-06 | EDA, cleaning, transformation, feature selection, PCA, validation harness | 17 |
 | K-01 to K-03 | Kaggle classification and regression, submissions, reproducibility | 10 |
 | N-01 | Final notebook assembly | 3 |
+| V-01, V-02 | SVM core, save/load, scikit-learn comparison | 9 |
+| KN-01, KN-02 | KNN core, save/load, scikit-learn comparison | 5 |
+| K-04 | Kaggle round 5 with SVM and KNN | 3 |
 | R-01 | Report: problem description, preprocessing, Kaggle | 2 |
+| R-07 | Report: SVM and KNN sections | 2 |
 
 Bonus owned: Kaggle rank (up to 5 points). Riantama works on Kaggle alone.
 
@@ -96,4 +100,5 @@ Bonus owned: optimizer (2 points).
 
 - If a task turns out much larger than its estimate, the owner says so in the group chat and the team moves a chore task (X or R) to rebalance. Algorithm cores stay with their owner.
 - If Q-02 moves the optimization bonus from Naive Bayes to the decision tree, B-04 (3 points) moves to Mishael. The team then moves chore tasks so both members return to 21 points.
+- Riantama took SVM and KNN on 2026-11-28 (19 points). The four other packages stay at 21 points each.
 - Questions to the assistants go on the Teams assignment post, never in private messages.

@@ -1,6 +1,6 @@
 # WORKFLOW — How We Work
 
-> **Last updated** 2026-11-13 · Read with `CLAUDE.md`, `TODO.md`, and `CONSTRAINT.md`.
+> **Last updated** 2026-11-28 · Read with `CLAUDE.md`, `TODO.md`, and `CONSTRAINT.md`.
 
 ## Working Rules for the Coding Agent
 
@@ -13,28 +13,30 @@
 ## Team Flow
 
 1. Pick your next **Pending** task from `TODO.md` and set it to **In progress**.
-2. Update `dev`, then create or switch to the task's branch (table below).
-3. Build the task and its test. Commit in small steps.
-4. Open a pull request into `dev`. One other member reviews it.
-5. After the merge, set the task to **Done** in `TODO.md` with what was verified, and update the progress table.
+2. Update `main` and create the task's branch from it yourself (name in the table below). Create it when you start, not earlier, so it is never behind `main`.
+3. Build the task and its test. Commit in small steps. If `main` moves while you work, merge or rebase `main` into your branch before the pull request.
+4. Open a pull request into `main`. One other member reviews it.
+5. After the merge, set the task to **Done** in `TODO.md` with what was verified, update the progress table, and delete the branch.
 
 ## Branches
 
+There is no `dev` branch. Feature branches start from the latest `main` and merge back into `main` by pull request.
+
 | Branch | Purpose | Rule |
 | --- | --- | --- |
-| `main` | Releasable state. Tagged for submission. | Receives merges from `dev` only, at milestones. No direct commits after the first one. |
-| `dev` | Integration. | Receives pull requests from feature branches. One approval required. |
+| `main` | Releasable state. Tagged for submission. | Receives pull requests from feature branches only, each with one approval. No direct commits. |
 
-Feature branches start from `dev` and merge back into `dev`.
+Each member creates their own branch when the task starts. The names below are the agreed ones, so pull requests are easy to match to tasks.
 
 | Branch | Owner | Tasks |
 | --- | --- | --- |
 | `chore/project-setup` | Riantama | S-01 |
 | `feat/validation` | Riantama | D-06 |
 | `feat/data-pipeline` | Riantama | D-01 to D-05 |
-| `feat/kaggle-classification` | Riantama | K-01 |
-| `feat/kaggle-regression` | Riantama | K-02 |
-| `feat/notebook-integration` | Riantama | K-03, N-01 |
+| `feat/kaggle-classification` | Riantama | K-01, K-02, K-03, K-04 (exists, holds the Kaggle work so far) |
+| `feat/notebook-integration` | Riantama | N-01 |
+| `feat/svm` | Riantama | V-01, V-02 |
+| `feat/knn` | Riantama | KN-01, KN-02 |
 | `feat/dtl-c45` | Mishael | T-01 to T-04 |
 | `feat/dtl-tree-viz` | Mishael | T-05 |
 | `feat/logreg` | Irghi | L-01 to L-03 |
@@ -49,36 +51,16 @@ Feature branches start from `dev` and merge back into `dev`.
 | `docs/readme` | Tiara | X-03, X-04 |
 | `docs/report` | Levina | R-06 (adds the report PDF) |
 
-Bonus work has its own branch so an unfinished bonus never blocks the core algorithm from merging. Report sections (R-01 to R-05) are written in the shared report draft, not in Git.
+Bonus work has its own branch so an unfinished bonus never blocks the core algorithm from merging. Report sections (R-01 to R-05, R-07) are written in the shared report draft, not in Git.
 
-### Creating the branches
-
-The repository has no commits yet, so branches cannot exist until the first commit. Run these once, in order.
+### Starting a branch
 
 ```bash
-# First commit on main
-git add -- .gitignore CLAUDE.md docs/
-git diff --cached
-git commit -m "docs: add project planning documents"
-git push -u origin main
-
-# Integration branch
-git switch -c dev
-git push -u origin dev
-
-# All feature branches, created from dev
-for b in chore/project-setup feat/validation feat/data-pipeline \
-         feat/kaggle-classification feat/kaggle-regression feat/notebook-integration \
-         feat/dtl-c45 feat/dtl-tree-viz \
-         feat/logreg feat/logreg-loss-video feat/logreg-optimizer \
-         feat/naive-bayes feat/nb-graph feat/nb-optimizer feat/cost-sensitive \
-         feat/linreg feat/linreg-optimizer docs/readme docs/report; do
-  git branch "$b" dev
-done
-git push origin --all
+git switch main
+git pull origin main
+git switch -c <branch>
+git push -u origin <branch>
 ```
-
-Each member then runs `git fetch origin` and `git switch <branch>`.
 
 ## Commits
 
@@ -103,7 +85,7 @@ A task is done when all of these hold.
 - `pytest` passes.
 - Nothing in `CONSTRAINT.md` is violated.
 - Internet sources are cited in code comments.
-- The pull request is merged into `dev`.
+- The pull request is merged into `main`, and the branch is deleted.
 - `TODO.md` is updated.
 
 ## Kaggle Submissions
@@ -112,6 +94,6 @@ Only Riantama submits. Before each submission, the settings come from local vali
 
 ## Release
 
-1. `dev` is merged into `main` after N-01, R-06, and X-03 are done.
+1. N-01, R-06, and X-03 are merged into `main`.
 2. Mishael sets the repository to public, creates the release tag (`vX.Y`, number pending Q-05), and submits the link on Edunex.
 3. A fix after submission gets the next revision number (`vX.1`).
