@@ -1,4 +1,4 @@
-# TEAM — G06 IndomaretLabtekV
+# TEAM — G06 NamaTim
 
 > **Last updated** 2026-11-13 · Task details are in `ARCHITECTURE.md`. Status is in `TODO.md`. Branches are in `WORKFLOW.md`.
 

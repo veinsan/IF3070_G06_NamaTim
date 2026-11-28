@@ -97,4 +97,4 @@ Ask these as comments on the assignment post in Teams. The assistants do not ans
 | Q-06 | Does "model must be saved and loaded" apply to every model or only Linear Regression? | Current assumption: every model. | Tiara | Open |
 | Q-07 | Is one final notebook expected, or one per task? | Check the template first. Decides N-01. | Riantama | Open |
 | Q-08 | May a group implement both Logistic Regression and KNN and use KNN on Kaggle? | Only matters if KNN becomes an extra Kaggle candidate. Out of scope for now. | Riantama | Open |
-| Q-09 | The Kaggle team name format is `[GXX]-[Nama Kelompok]`. Are the brackets literal (`[G06]-[IndomaretLabtekV]`) or placeholders (`G06-IndomaretLabtekV`)? | The leaderboard bonus identifies groups by name. Check the team name when uploading the K-03 files. | Riantama | Open |
+| Q-09 | The Kaggle team name format is `[GXX]-[Nama Kelompok]`. Are the brackets literal (`[G06]-[NamaTim]`) or placeholders (`G06-NamaTim`)? | The leaderboard bonus identifies groups by name. Check the team name when uploading the K-03 files. | Riantama | Open |
