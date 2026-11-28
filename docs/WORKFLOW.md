@@ -97,5 +97,5 @@ Only Riantama submits. Before each submission, the settings come from local vali
 ## Release
 
 1. N-01, R-06, and X-03 are merged into `main`.
-2. Mishael sets the repository to public, creates the release tag (`vX.Y`, number pending Q-05), and submits the link on Edunex.
+2. Mishael sets the repository to public, creates the release tag `v2.0` (Q-05), and submits the link on Edunex.
 3. A fix after submission gets the next revision number (`vX.1`).

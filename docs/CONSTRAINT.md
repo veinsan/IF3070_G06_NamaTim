@@ -23,7 +23,7 @@ What is required instead:
   - Regression: Linear Regression (spec), KNN regression [21], regression trees [23], [24], and support vector regression [25].
   - Still forbidden although a reference names them: Random Forest, Gradient Boosting, and XGBoost [23], [24], because they are ensembles and the spec says no ensemble. Deep learning and neural networks are only listed in passing in [2] and never explained, so they do not count.
 - Cross-validation is used to choose settings. The final model is then retrained once on the training data.
-- The Kaggle team name follows the competition format `[GXX]-[Nama Kelompok]` with our group name (`KAGGLE.md` section 4, Q-09).
+- The Kaggle team name is `G06 - NamaTim` (Q-09).
 - No external data and no hand-labeling of test rows. This includes the original public datasets behind both competitions.
 - At most 10 submissions per day per competition. The up to 3 final submissions are picked by local cross-validation score, not by public leaderboard score.
 - No code, predictions, or submission files are shared with or taken from another team.
@@ -31,7 +31,7 @@ What is required instead:
 ## 2. Implementation Rules
 
 - **From scratch means from scratch.** Classes in `src/models/` use math libraries only (NumPy and similar). No scikit-learn, no SciPy optimizers, and no other machine learning library inside them.
-- **scikit-learn is the comparator.** It is used for the counterpart models required by the spec. Its use anywhere else waits for the answer to Q-04.
+- **scikit-learn stays outside the models.** It provides the counterpart models required by the spec, and outside `src/models/` it may also do preprocessing, PCA, splits, and metrics (Q-04). A Kaggle pipeline never uses a scikit-learn estimator that learns a predictor.
 - **Build what the spec asks, including its references.** The algorithms in the spec's reference list are in scope, not only the ones named in the description (Q-10). So SVM and KNN are built next to Logistic Regression. Do not replace a required algorithm with a different one, and do not skip a required part:
   - Decision tree: C4.5, handling numeric features, categorical features, and null values. The lecture version [8] to [13]:
     - Split choice by gain ratio, Gain / SplitInformation [13]. When SplitInformation is near zero, gain ratio is applied only to attributes with at least average gain [13].
@@ -71,13 +71,17 @@ What is required instead:
 - "The LLM wrote it" is not an accepted excuse under the spec. Whoever owns a task understands and can explain every line in it at the demo.
 - Questions to the assistants go on the Teams assignment post.
 
-## 6. Pending Confirmations
+## 6. Answers and Assumptions
 
-Until the assistants answer, take the strict reading.
+Each open question is settled by an answer or by a team assumption read from the spec, the references, and the assistant's answer in Q-10. The full question text is in `TODO.md`.
 
-| Question | Strict reading used for now |
+| Question | Rule used |
 | --- | --- |
-| Q-02 What counts as "not taught in class" for the optimization bonus | Anything the lectures show earns no bonus: best guess, one-factor-at-a-time, and grid search for hyperparameters [2]; forward selection, backward elimination, and randomized hill climbing for features [3]; the course's local search algorithms [1]. Training and pruning shown in the lectures also earn nothing: stochastic gradient ascent [16], batch and mini-batch gradient descent (named in the spec), the pruning methods in [10], and the attribute-cost measures in [14]. Plain gradient descent is the baseline. |
-| Q-03 Regression models for the Kaggle bonus | Any from-scratch regression algorithm in the section 1 list (team reading, 2026-11-28, extended from the SVM answer in Q-10). Confirm on Teams before a final submission relies on a model other than Linear Regression. |
-| Q-04 Libraries outside the from-scratch classes | pandas, NumPy, and matplotlib only. Ask before adding anything else. The `KNNImputer` example in lecture [3] does not change this. |
-| Q-09 Brackets in the Kaggle team name | Use the format literally: `[G06]-[NamaTim]` |
+| Q-02 Which algorithms count for the optimization bonus, and what is "not taught in class" | Assumed. The spec says "poin 2–5" in one place and "poin 2–4" in another, so the union counts: Logistic Regression or KNN (point 2), Naive Bayes (point 3), and Linear Regression (point 5). SVM counts too, as a reference algorithm (Q-10). Only C4.5 (point 1) is left out. At most three algorithms earn points (6 points). Methods the lectures show earn nothing: best guess, one-factor-at-a-time, and grid search for hyperparameters [2]; forward selection, backward elimination, and randomized hill climbing for features [3]; the course's local search algorithms [1]; stochastic gradient ascent [16]; batch and mini-batch gradient descent (named in the spec); the pruning methods in [10]; and the attribute-cost measures in [14]. Plain gradient descent is the baseline. |
+| Q-03 Regression models for the Kaggle bonus | Assumed. Any from-scratch regression algorithm in the section 1 list, following Q-10. |
+| Q-04 Libraries outside the from-scratch classes | Assumed. Outside the from-scratch classes, any common library may be used: pandas, NumPy, matplotlib, seaborn, scikit-learn (scalers, encoders, PCA, splits, metrics, and the comparison models), imbalanced-learn, graphviz or networkx for the bonus images, and ffmpeg through `matplotlib.animation` for the video. The spec limits libraries only inside the from-scratch implementations, and lecture [3] itself uses pandas and scikit-learn. One limit stays for Kaggle pipelines: no scikit-learn estimator that learns a predictor (such as `KNNImputer` or `IterativeImputer`), since that would put a library model inside the submission. |
+| Q-05 Release tag | Answered: `v2.0`. |
+| Q-06 Save and load | Assumed: every from-scratch model can be saved and loaded, not only Linear Regression. |
+| Q-07 Number of final notebooks | Answered: two, `src/notebook_classification.ipynb` and `src/notebook_regression.ipynb`. |
+| Q-09 Kaggle team name | Answered: `G06 - NamaTim`, as the competition page shows it. |
+| Q-10 SVM and other reference algorithms | Answered by an assistant on 2026-11-28: SVM from scratch is expected. The team applies the same answer to every algorithm a reference explains (section 1). |
