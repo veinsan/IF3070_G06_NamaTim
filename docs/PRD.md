@@ -1,6 +1,6 @@
 # PRD — Tugas Besar 2 IF3070: Supervised Learning
 
-> **Status** Draft v1 · **Owner** Riantama Putra (18224061) · **Team** G06 IndomaretLabtekV · **Last updated** 2026-11-28
+> **Status** Draft v1 · **Owner** Riantama Putra (18224061) · **Team** G06 NamaTim · **Last updated** 2026-11-28
 >
 > **Source** `docs/Spesifikasi Tugas Besar 2 IF3070 Dasar Inteligensi Artifisial 2026-2027.md` (spec v1.0, 12/11/2026). If this PRD and the spec disagree, the spec wins and this file gets fixed.
 
@@ -30,7 +30,7 @@ The work is graded on mandatory items plus up to 20 bonus points. Five people sh
 
 - **Assistants (graders)** — Run the notebook, read the report, check Kaggle reproducibility, and hold the demo.
 - **Lecturers** — Own the course outcomes the assignment measures.
-- **Team G06 IndomaretLabtekV** — Five students who build and document the work (`TEAM.md`).
+- **Team G06 NamaTim** — Five students who build and document the work (`TEAM.md`).
 - **Coding agent** — Claude Code, working under `CLAUDE.md`, `WORKFLOW.md`, and `CONSTRAINT.md`.
 
 ## 4. User Stories

@@ -60,7 +60,7 @@ What this means for the plan:
 These are the rules from both competition pages. `CONSTRAINT.md` adds the course rules on top.
 
 - Open to IF3070 2026/2027 students. Teams of at most five, one team per student.
-- Kaggle team name format: `[GXX]-[Nama Kelompok]`, so ours is `[G06]-[IndomaretLabtekV]` (Q-09 asks whether the brackets are literal). The spec says one member in the Kaggle team is enough.
+- Kaggle team name format: `[GXX]-[Nama Kelompok]`, so ours is `[G06]-[NamaTim]` (Q-09 asks whether the brackets are literal). The spec says one member in the Kaggle team is enough.
 - Use only the data on the competition page. External data, including the original public dataset, must not be used to reconstruct test labels.
 - Hand-labeling test data is forbidden.
 - The final score must be reproducible from the submitted code. Assistants may rerun it, and a non-reproducible submission can be disqualified.

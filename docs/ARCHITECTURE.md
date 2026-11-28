@@ -15,7 +15,7 @@ Nothing is implemented yet. Everything below is the planned system.
 | Plots and video | matplotlib | Video through `matplotlib.animation`. Extra tools (graphviz, networkx, ffmpeg) are pending Q-04. |
 | Notebook | Jupyter | Based on the assistants' template (link in the spec). |
 | Tests | pytest | Development only. |
-| Version control | Git and GitHub | `origin` is `github.com/veinsan/IF3070_G06_IndomaretLabtekV`. |
+| Version control | Git and GitHub | `origin` is `github.com/veinsan/IF3070_G06_NamaTim`. |
 
 ## System Structure
 

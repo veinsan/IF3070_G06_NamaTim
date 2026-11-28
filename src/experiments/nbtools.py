@@ -45,7 +45,7 @@ TOC = (
 
 TEAM = (
     f"{HR}\n\n"
-    "## Group 06 IndomaretLabtekV\n\n"
+    "## Group 06 NamaTim\n\n"
     "- Mishael Gilland (18224005)\n"
     "- Irghi Satya Priangga (18224041)\n"
     "- Levina Nathania Bunardi (18224057)\n"

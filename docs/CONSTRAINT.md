@@ -75,4 +75,4 @@ Until the assistants answer, take the strict reading.
 | Q-03 Regression models for the Kaggle bonus | From-scratch Linear Regression only |
 | Q-04 Libraries outside the from-scratch classes | pandas, NumPy, and matplotlib only. Ask before adding anything else. The `KNNImputer` example in lecture [3] does not change this. |
 | Q-08 KNN alongside Logistic Regression | Not built |
-| Q-09 Brackets in the Kaggle team name | Use the format literally: `[G06]-[IndomaretLabtekV]` |
+| Q-09 Brackets in the Kaggle team name | Use the format literally: `[G06]-[NamaTim]` |

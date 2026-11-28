@@ -1,4 +1,4 @@
-# CLAUDE.md — Tugas Besar 2 IF3070 (G06 IndomaretLabtekV)
+# CLAUDE.md — Tugas Besar 2 IF3070 (G06 NamaTim)
 
 A group assignment for IF3070 Dasar Inteligensi Artifisial: supervised learning algorithms implemented from scratch, compared with scikit-learn, and submitted to two Kaggle competitions (classification and regression). Deadline Thu 3 Dec 2026 22.22 WIB.
 
