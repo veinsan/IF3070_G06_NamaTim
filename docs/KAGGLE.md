@@ -202,4 +202,4 @@ These feed D-01 to D-05, K-01, K-02, and C-01. They are starting points, not dec
 | Scaling | Log-transform skewed counts, then standardize. | Log-transform money columns, then standardize. Required by FR-11. |
 | Imbalance | Classes are balanced. Document it and skip resampling. | Not applicable. |
 | Output | Probabilities from `predict_proba`. | Rating numbers. Clipping to 47–91 is safe. |
-| Cost-sensitive bonus (C-01) | Positive class is phishing (1). A False Positive, a legitimate site flagged as phishing, costs twice a False Negative. | Not applicable. |
+| Cost-sensitive bonus (C-01) | Positive class is phishing (1). A False Negative, a phishing site that gets through, costs twice a False Positive (spec v1.2). | Not applicable. |

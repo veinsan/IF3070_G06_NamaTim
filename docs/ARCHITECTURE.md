@@ -1,6 +1,6 @@
 # ARCHITECTURE — Tugas Besar 2 IF3070
 
-> **Last updated** 2026-11-16 · Scope comes from `PRD.md`. Status lives in `TODO.md`. Rules live in `CONSTRAINT.md`.
+> **Last updated** 2026-11-28 · Scope comes from `PRD.md`. Status lives in `TODO.md`. Rules live in `CONSTRAINT.md`.
 
 Nothing is implemented yet. Everything below is the planned system.
 
@@ -109,9 +109,9 @@ Model tasks use toy data and `sklearn.datasets` for their tests, so they do not 
 | --- | --- | --- | --- | --- | --- | --- |
 | S-01 | Scaffold `src/`, `tests/`, `output/`, `requirements.txt`, and `src/models/base.py` | Riantama | 2 | M0 | — | A save-then-load round trip of a dummy model passes in `pytest`. A clean environment installs from `requirements.txt`. |
 | D-01 | Load both datasets and write the data understanding (EDA), starting from `KAGGLE.md` sections 5 and 6 | Riantama | 3 | M1 | — | The notebook section lists feature types, missing rates, target distribution, and the findings that drive later steps. |
-| D-02 | Cleaning: missing values, duplicates, invalid values | Riantama | 3 | M1 | D-01 | No missing values remain in the arrays sent to logistic and linear regression. Each step states its reason. |
+| D-02 | Cleaning: missing values, duplicates, invalid values | Riantama | 3 | M1 | D-01 | No missing values remain in the arrays sent to logistic and linear regression. Rows are dropped from training data only, and the test row count is unchanged. Each step states its reason. |
 | D-03 | Transformation: encoding, scaling, imbalance handling | Riantama | 4 | M2 | D-02 | Statistics come from training data only. A test row with an unseen category transforms without error. |
-| D-04 | Feature selection | Riantama | 2 | M2 | D-03 | The selected features and the selection evidence are recorded. Validation score with and without selection is reported. |
+| D-04 | Feature selection | Riantama | 2 | M2 | D-03 | Selection that looks at the target is fitted inside each CV training fold. The selected features and the selection evidence are recorded. Validation score with and without selection is reported. |
 | D-05 | Dimensionality reduction (PCA) | Riantama | 2 | M2 | D-03 | Validation score with and without PCA is reported, and the keep or drop decision is written down. |
 | D-06 | Validation harness: split, k-fold, classification and regression metrics | Riantama | 3 | M1 | S-01 | The same seed gives the same folds. Metrics match the scikit-learn metric functions on a toy example. |
 | T-01 | C4.5 core: entropy, gain ratio, categorical splits, numeric threshold splits | Mishael | 6 | M1 | S-01 | On a toy set with numeric and categorical features, held-out accuracy is within 5 points of `DecisionTreeClassifier(criterion='entropy')`. |
@@ -123,17 +123,17 @@ Model tasks use toy data and `sklearn.datasets` for their tests, so they do not 
 | L-02 | L1, L2, and Elastic Net, bias excluded | Irghi | 3 | M1 | L-01 | A larger `alpha` shrinks the weight norm. L1 drives some weights to zero. The bias is unaffected by the penalty term. |
 | L-03 | Save and load, scikit-learn comparison per penalty | Irghi | 3 | M2 | L-02, D-06 | A loaded model predicts the same as before saving. The comparison table and figure are in `output/`. |
 | L-04 | Bonus: video of log-loss contours and the (θ₀, θ₁) trajectory | Irghi | 4 | M2 | L-01 | A playable video file in `output/` shows contour lines and the path moving toward the minimum. |
-| L-05 | Bonus: optimization algorithm not taught in class, with reference | Irghi | 3 | M2 | L-01, Q-02 | The optimizer reaches a loss no worse than plain gradient descent on the same data. Its source is cited in the code and the report. |
-| B-01 | Naive Bayes core: Gaussian for numeric, smoothed counts for categorical, log-space | Levina | 4 | M1 | S-01 | On numeric toy data, predictions agree with `GaussianNB` on at least 99% of rows. A category unseen in training does not give a zero probability or an error. |
+| L-05 | Bonus: optimization algorithm not taught in class, with reference | Irghi | 3 | M2 | L-01, Q-02 | The algorithm is not on the taught list in `CONSTRAINT.md` section 6 (Q-02). The optimizer reaches a loss no worse than plain gradient descent on the same data. Its source is cited in the code and the report. |
+| B-01 | Naive Bayes core: counts with Laplace smoothing for categorical as in lecture [5], Gaussian for numeric with its source cited, log-space | Levina | 4 | M1 | S-01 | On the lecture Play Tennis example, unsmoothed posteriors match the slide (0.0053 and 0.0206). On numeric toy data, predictions agree with `GaussianNB` on at least 99% of rows. A category unseen in training does not give a zero probability or an error. |
 | B-02 | Save and load, scikit-learn comparison | Levina | 3 | M2 | B-01, D-06 | A loaded model predicts the same as before saving. The comparison table and figure are in `output/`. |
 | B-03 | Bonus: graph image of features and the class variable | Levina | 2 | M2 | B-01 | An image in `output/` shows the class node linked to every feature node, labeled with real feature names. |
-| B-04 | Bonus: optimization algorithm for Naive Bayes, with reference | Levina | 3 | M2 | B-01, Q-02 | Validation score is no worse than the baseline. The source is cited in the code and the report. |
-| C-01 | Bonus: cost-sensitive classification, False Positive costs twice False Negative | Levina | 5 | M3 | B-01, D-06 | The notebook section reports total cost before and after the change (threshold or cost matrix) and explains the difference. |
+| B-04 | Bonus: optimization algorithm for Naive Bayes, with reference | Levina | 3 | M2 | B-01, Q-02 | The algorithm is not on the taught list in `CONSTRAINT.md` section 6 (Q-02). Validation score is no worse than the baseline. The source is cited in the code and the report. |
+| C-01 | Bonus: cost-sensitive classification, False Negative costs twice False Positive | Levina | 5 | M3 | B-01, D-06 | The notebook section reports total cost before and after the change (threshold or cost matrix) and explains the difference. |
 | G-01 | Linear regression core: batch and mini-batch gradient descent | Tiara | 4 | M1 | S-01 | On standardized toy data, R² is within 0.01 of scikit-learn `LinearRegression` and the loss decreases over iterations. |
 | G-02 | L2 and L1, bias excluded | Tiara | 3 | M1 | G-01 | A larger `alpha` shrinks the weight norm. L1 drives some weights to zero. The bias is unaffected by the penalty term. |
 | G-03 | Normal equation comparator | Tiara | 1 | M1 | G-01 | Coefficients match gradient descent within 0.01 on standardized toy data. |
 | G-04 | Save and load, comparison with `LinearRegression`, `Ridge`, `Lasso`, plots | Tiara | 4 | M2 | G-02, D-06 | MAE, RMSE, and R² for all six models are in one table. Predicted-versus-actual and residual plots are in `output/`. |
-| G-05 | Bonus: optimization algorithm not taught in class, with reference | Tiara | 3 | M2 | G-01, Q-02 | The optimizer reaches a loss no worse than plain gradient descent on the same data. Its source is cited in the code and the report. |
+| G-05 | Bonus: optimization algorithm not taught in class, with reference | Tiara | 3 | M2 | G-01, Q-02 | The algorithm is not on the taught list in `CONSTRAINT.md` section 6 (Q-02). The optimizer reaches a loss no worse than plain gradient descent on the same data. Its source is cited in the code and the report. |
 | K-01 | Kaggle classification: model choice and tuning with from-scratch models | Riantama | 5 | M3 | D-03 to D-06, T-03, L-02, B-01 | The chosen single model and its local validation score are recorded. Every rule in `CONSTRAINT.md` holds. |
 | K-02 | Kaggle regression: tuning | Riantama | 3 | M3 | D-03 to D-06, G-02, Q-03 | The chosen single model and its local validation score are recorded. |
 | K-03 | Submissions and reproducibility check | Riantama | 2 | M3 | K-01, K-02 | A fresh-kernel rerun writes files identical to the submitted ones. The leaderboard name equals the group name. |
