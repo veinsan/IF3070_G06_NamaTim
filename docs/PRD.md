@@ -75,7 +75,7 @@ The work is graded on mandatory items plus up to 20 bonus points. Five people sh
 
 - **FR-15** The repository contains `src/` (source code), `docs/` (report PDF), `output/` (run results), and `README.md` (short description, setup and run steps, task division).
 - **FR-16** The report PDF contains a cover, the problem description, the discussion (implementation of each algorithm with source code, cleaning and preprocessing with reasons, comparison with libraries using metrics and visualizations), conclusions and suggestions, the task division, references, and the Generative AI usage form (page 19 of Panduan AI ITB).
-- **FR-17** A GitHub release tagged `vX.Y` exists before the deadline. The repository is public. The member with the smallest NIM (Mishael, 18224005) submits the release link on Edunex.
+- **FR-17** A GitHub release tagged `v2.0` exists before the deadline (Q-05). The repository is public. The member with the smallest NIM (Mishael, 18224005) submits the release link on Edunex.
 
 ### Bonus (20 points, all targeted)
 
@@ -93,7 +93,7 @@ The spec also lists "Plis baca lorenya" for 100 obrigado. It carries no points. 
 ## 6. Non-Functional Requirements
 
 - **Reproducibility** — Every source of randomness takes a fixed seed. A rerun produces the same submission files. Failing this voids the Kaggle bonus and sets the Kaggle Submission score to 0.
-- **From-scratch purity** — From-scratch classes use math libraries only (NumPy and similar). scikit-learn appears only in the comparison code, pending Q-04.
+- **From-scratch purity** — From-scratch classes use math libraries only (NumPy and similar). scikit-learn appears outside them only, for comparisons, preprocessing, and metrics (Q-04).
 - **Lecture alignment** — Implementations follow the lecture slides first. Any method adapted from the internet is cited in a code comment and in the report references.
 - **Integrity** — The rules in `CONSTRAINT.md` apply to every member and to the coding agent.
 - **Traceability** — Commits follow the semantic commit style so each member's contribution is visible.
@@ -102,7 +102,7 @@ The spec also lists "Plis baca lorenya" for 100 obrigado. It carries no points. 
 
 - **In scope** — FR-01 to FR-20, FR-B1 to FR-B6, the report, the README, and the release.
 - **Out of scope** — ID3 and CART as extra trees (the spec asks for one DTL algorithm), any ensemble, neural networks, a web or CLI application, and deployment.
-- **Open questions** — Tracked as Q-01 to Q-10 in `TODO.md`. Each one names who asks it on the Teams assignment post.
+- **Open questions** — Tracked as Q-01 to Q-10 in `TODO.md`. All are settled as of 2026-11-28, by an answer or by a team assumption (`CONSTRAINT.md` section 6).
 - **Changes**
   - 2026-11-13 — C4.5 chosen for DTL. Logistic Regression chosen over KNN. Riantama owns the data pipeline and both Kaggle competitions. Project documents are written in English.
   - 2026-11-16 — Kaggle competitions opened. Q-01 answered: binary phishing classification and player rating regression. `KAGGLE.md` added.

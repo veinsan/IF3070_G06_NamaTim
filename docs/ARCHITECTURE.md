@@ -11,8 +11,8 @@ Nothing is implemented yet. Everything below is the planned system.
 | Language | Python 3.13 | Version on the owner's machine. Confirm the whole team uses the same minor version. |
 | From-scratch math | NumPy | The only library inside `src/models/`. |
 | Data handling | pandas | Used in the pipeline and notebook, not inside model classes. |
-| Comparison | scikit-learn | Counterpart models only. Use in preprocessing is pending Q-04. |
-| Plots and video | matplotlib | Video through `matplotlib.animation`. Extra tools (graphviz, networkx, ffmpeg) are pending Q-04. |
+| Comparison and preprocessing | scikit-learn | Counterpart models, scalers, encoders, PCA, splits, and metrics, never inside `src/models/` (Q-04). |
+| Plots and video | matplotlib | Video through `matplotlib.animation`. graphviz, networkx, and ffmpeg are allowed for the bonuses (Q-04). |
 | Notebook | Jupyter | Based on the assistants' template (link in the spec). |
 | Tests | pytest | Development only. |
 | Version control | Git and GitHub | `origin` is `github.com/veinsan/IF3070_G06_NamaTim`. |
@@ -37,7 +37,8 @@ src/
   preprocessing.py           # cleaning, encoding, scaling, selection, PCA (Riantama)
   validation.py              # split, k-fold, metrics           (Riantama)
   experiments/               # one working notebook per owner, for comparisons
-  notebook.ipynb             # final notebook, assembled by Riantama only
+  notebook_classification.ipynb  # final classification notebook, assembled by Riantama only (Q-07)
+  notebook_regression.ipynb      # final regression notebook, assembled by Riantama only (Q-07)
 tests/                       # one test file per model
 output/                      # metrics tables, figures, saved models, submissions
 data/                        # Kaggle files, git-ignored
@@ -92,7 +93,7 @@ class <Model>:
 | A-1 | DTL uses C4.5 | CART: mirrors scikit-learn but its null handling must be designed from nothing. ID3: categorical only, so it needs extensions anyway. | C4.5 matches the lecture videos on continuous attributes, missing values, gain ratio, and overfitting. The spec asks to follow the lectures first. |
 | A-2 | Logistic Regression for the spec's "LogReg or KNN" choice, and KNN built as well | Logistic Regression only (the 2026-11-13 decision). | The 2-point video bonus exists only for Logistic Regression. Since 2026-11-28 every algorithm in the references is in scope (A-6), so KNN is added. |
 | A-3 | Riantama owns the data pipeline and both Kaggle competitions | Kaggle only, with the pipeline split among four members. | Pipeline quality drives the Kaggle score, and this keeps the other four packages equal. |
-| A-4 | One person assembles the final notebook | Everyone edits one notebook. | `.ipynb` files merge badly. Owners hand over importable code and a working notebook in `src/experiments/`. |
+| A-4 | One person assembles the two final notebooks, one per task (Q-07) | Everyone edits one notebook. | `.ipynb` files merge badly. Owners hand over importable code and a working notebook in `src/experiments/`. |
 | A-6 | SVM and KNN from scratch, owned by Riantama | Stay with the algorithms named in the spec description. | An assistant said on 2026-11-28 that SVM from scratch is expected because it is in the references (Q-10). Both models also widen the Kaggle model search. |
 | A-5 | `main` and short-lived feature branches, no `dev` (changed 2026-11-28) | `main`, `dev`, and feature branches created up front. | Branches created early fell behind `main`, and `dev` added a merge step without adding safety. Each member creates a branch from the latest `main` when a task starts and opens a pull request into `main` with one approval. Details in `WORKFLOW.md`. |
 
@@ -147,7 +148,7 @@ Model tasks use toy data and `sklearn.datasets` for their tests, so they do not 
 | KN-01 | KNN core: distances, majority and distance-weighted voting (lecture [4], [21]) | Riantama | 3 | M3 | S-01 | On the lecture exercise in [4], the distances and the k = 5 class match the slide. Predictions match scikit-learn `KNeighborsClassifier` with the same settings on toy data. |
 | KN-02 | KNN save and load, scikit-learn comparison | Riantama | 2 | M3 | KN-01, D-06 | A loaded model predicts the same as before saving. The comparison table and figure are in `output/`. |
 | K-04 | Kaggle classification round 5: SVM and KNN candidates | Riantama | 3 | M3 | V-01, KN-01, K-01 | Each candidate runs on the same repeated CV folds as the current finals. A submission changes only on a paired win of at least 2 SE. Every rule in `CONSTRAINT.md` holds. |
-| N-01 | Assemble the final notebook from the template | Riantama | 3 | M3 | T-04, T-05, L-03 to L-05, B-02 to B-04, C-01, G-04, G-05, V-02, KN-02, K-03, K-04 | "Restart and run all" finishes without errors, and every FR in `PRD.md` has a visible section. |
+| N-01 | Assemble the two final notebooks from the template | Riantama | 3 | M3 | T-04, T-05, L-03 to L-05, B-02 to B-04, C-01, G-04, G-05, V-02, KN-02, K-03, K-04 | "Restart and run all" finishes without errors, and every FR in `PRD.md` has a visible section. |
 | X-04 | Curate `output/`: metrics tables, figures, saved models, submissions | Tiara | 2 | M3 | N-01 | Every figure used in the report exists in `output/` under the naming rule in `DESIGN.md`. |
 | R-01 | Report: problem description, cleaning and preprocessing, Kaggle | Riantama | 2 | M4 | D-05, K-03 | Sections are in the shared report draft. |
 | R-02 | Report: DTL section | Mishael | 2 | M4 | T-05 | Covers class and function descriptions with source code, plus comparison analysis and figures. |
@@ -158,7 +159,7 @@ Model tasks use toy data and `sklearn.datasets` for their tests, so they do not 
 | R-06 | Report assembly: cover, conclusions and suggestions, references, PDF export | Levina | 2 | M4 | R-01 to R-05, R-07, X-02 | One PDF in `docs/` contains all seven components from FR-16. |
 | X-02 | Collect the Generative AI usage form and the task division section | Irghi | 2 | M4 | — | Every member's entries are in the form. The task division matches `TEAM.md`. |
 | X-03 | `README.md`: description, setup, run steps, task division | Tiara | 2 | M4 | N-01 | A teammate follows the README on a clean environment and runs the notebook. |
-| X-01 | Release: repository public, tag, Edunex submission | Mishael | 1 | M4 | R-06, X-03 | The release link opens in a logged-out browser and is submitted on Edunex. Tag number pending Q-05. |
+| X-01 | Release: repository public, tag, Edunex submission | Mishael | 1 | M4 | R-06, X-03 | The release link opens in a logged-out browser and is submitted on Edunex. The tag is `v2.0` (Q-05). |
 
 ## Review Focus
 

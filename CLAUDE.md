@@ -23,7 +23,7 @@ A group assignment for IF3070 Dasar Inteligensi Artifisial: supervised learning 
 | Python 3.13 | Language |
 | NumPy | The only library inside from-scratch models |
 | pandas | Data handling in the pipeline and notebook |
-| scikit-learn | Comparison models only |
+| scikit-learn | Comparison models, preprocessing, and metrics, never inside `src/models/` |
 | matplotlib | Figures and the log-loss video |
 | Jupyter | Final notebook |
 | pytest | Sanity tests |
@@ -35,7 +35,7 @@ src/models/        # from-scratch models, NumPy only
 src/viz/           # bonus visualizations
 src/preprocessing.py, src/validation.py   # data pipeline and validation
 src/experiments/   # one working notebook per owner
-src/notebook.ipynb # final notebook, assembled by Riantama only
+src/notebook_classification.ipynb, src/notebook_regression.ipynb  # final notebooks, assembled by Riantama only
 tests/             # one test file per model
 output/            # run results
 data/              # Kaggle files, git-ignored (t2-if3070-c-2026-2027/, t2-if3070-r-2026-2027/)
@@ -73,8 +73,8 @@ Most of this does not exist yet. `docs/ARCHITECTURE.md` describes the plan.
 - Do not use scikit-learn or any machine learning library inside `src/models/`.
 - Do not probe the leaderboard, pseudo-label, use semi-supervised methods, blend, or ensemble.
 - Do not fit preprocessing on test data or combine training and test data.
-- Do not add a library that is pending Q-04 in `docs/TODO.md` without asking.
-- Do not edit `src/notebook.ipynb` or another owner's files unless the user asks.
+- Do not add a library outside the Q-04 list in `docs/CONSTRAINT.md` section 6 without asking.
+- Do not edit the final notebooks or another owner's files unless the user asks.
 - Do not commit files from `data/`.
 
 ## Testing

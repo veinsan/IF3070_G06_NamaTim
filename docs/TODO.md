@@ -43,18 +43,18 @@ Update this table whenever a task changes to **Done**.
 
 | ID | Task | Owner | Pts | Status | Next step or verification |
 | --- | --- | --- | --- | --- | --- |
-| D-03 | Encoding, scaling, imbalance | Riantama | 4 | Pending | After D-02. Classes are balanced (4,027 / 3,994). Library use depends on Q-04. |
+| D-03 | Encoding, scaling, imbalance | Riantama | 4 | Pending | After D-02. Classes are balanced (4,027 / 3,994). scikit-learn scalers and encoders are allowed (Q-04). |
 | D-04 | Feature selection | Riantama | 2 | Pending | After D-03. Target-based selection goes inside the CV folds. |
 | D-05 | PCA | Riantama | 2 | Pending | After D-03. |
 | T-03 | Tree overfitting control | Mishael | 3 | Pending | Pick one post-pruning method from lecture [10]. Rule post-pruning outputs a rule list, so T-05 would draw the tree before conversion. The Kaggle `C45Tree` uses the pessimistic estimate. |
 | T-04 | Tree save/load and scikit-learn comparison | Mishael | 3 | Pending | Needs D-06. |
-| T-05 | Bonus: tree image with `top_n` | Mishael | 3 | Pending | Rendering tool depends on Q-04. |
+| T-05 | Bonus: tree image with `top_n` | Mishael | 3 | Pending | matplotlib or graphviz (Q-04). |
 | L-03 | Logistic regression save/load and comparison | Irghi | 3 | Pending | Needs D-06. |
-| L-04 | Bonus: contour and trajectory video | Irghi | 4 | Pending | Video tool depends on Q-04. |
+| L-04 | Bonus: contour and trajectory video | Irghi | 4 | Pending | `matplotlib.animation` with ffmpeg (Q-04). |
 | L-05 | Bonus: optimizer for logistic regression | Irghi | 3 | Pending | Avoid the taught list in `CONSTRAINT.md` section 6. Find the reference first. |
 | B-02 | Naive Bayes save/load and comparison | Levina | 3 | Pending | Needs D-06. |
-| B-03 | Bonus: Naive Bayes graph | Levina | 2 | Pending | Rendering tool depends on Q-04. |
-| B-04 | Bonus: optimizer for Naive Bayes | Levina | 3 | Pending | Depends on Q-02 (which algorithms count). May move to another algorithm. Avoid the taught list in `CONSTRAINT.md` section 6. |
+| B-03 | Bonus: Naive Bayes graph | Levina | 2 | Pending | matplotlib, graphviz, or networkx (Q-04). |
+| B-04 | Bonus: optimizer for Naive Bayes | Levina | 3 | Pending | Naive Bayes counts (Q-02). Avoid the taught list in `CONSTRAINT.md` section 6. |
 | G-04 | Linear regression save/load, comparison, plots | Tiara | 4 | Pending | Needs D-06. |
 | G-05 | Bonus: optimizer for linear regression | Tiara | 3 | Pending | Avoid the taught list in `CONSTRAINT.md` section 6. Find the reference first. |
 
@@ -71,7 +71,7 @@ Update this table whenever a task changes to **Done**.
 | KN-02 | KNN save/load and scikit-learn comparison | Riantama | 2 | Pending | After KN-01 and D-06. |
 | K-04 | Kaggle classification round 5: SVM and KNN | Riantama | 3 | Pending | After V-01 and KN-01. Try RBF and polynomial SVM over `C` and `gamma`, and KNN with distance weighting over `k`, metric, and feature subsets ranked by information gain [21]. KNN suffers from irrelevant features [21], so selection runs inside the CV folds. |
 | C-01 | Bonus: cost-sensitive classification | Levina | 5 | Pending | Positive class is phishing (1). A False Negative (phishing that gets through) costs twice a False Positive. Lecture [14] covers attribute measurement cost, not misclassification cost, so it does not apply here. |
-| N-01 | Assemble the final notebook | Riantama | 3 | Pending | Download the template from the spec link first. |
+| N-01 | Assemble the two final notebooks | Riantama | 3 | Pending | Start from the template in `docs/`. Classification notebook: C4.5, Logistic Regression, Naive Bayes, KNN, SVM, cost-sensitive, Kaggle classification. Regression notebook: Linear Regression, Kaggle regression (Q-07). |
 | X-04 | Curate `output/` | Tiara | 2 | Pending | After N-01. |
 
 ## M4 — Report and release (Wed 2 Dec 2026)
@@ -87,7 +87,7 @@ Update this table whenever a task changes to **Done**.
 | R-06 | Report assembly and PDF export | Levina | 2 | Pending | Needs R-01 to R-05, R-07, and X-02. |
 | X-02 | Generative AI form and task division section | Irghi | 2 | Pending | — |
 | X-03 | `README.md` | Tiara | 2 | Pending | After N-01. |
-| X-01 | Release and Edunex submission | Mishael | 1 | Pending | Tag number depends on Q-05. |
+| X-01 | Release and Edunex submission | Mishael | 1 | Pending | Tag `v2.0` (Q-05). |
 
 ## Open Questions
 
@@ -96,12 +96,12 @@ Ask these as comments on the assignment post in Teams. The assistants do not ans
 | ID | Question | Why it matters | Asked by | Status |
 | --- | --- | --- | --- | --- |
 | Q-01 | What is the real dataset? The story says phishing and football, the dataset section says lodging cancellations. | Sets the target type, the positive class for C-01, and whether classification is binary. | Riantama | Answered 2026-11-16 by the Kaggle pages: binary phishing classification and player rating regression. See `KAGGLE.md`. |
-| Q-02 | Which algorithms count for the optimization bonus? The spec says "poin 2–4" in one place and "poin 2–5" in another. Does it apply to Naive Bayes, and what counts as "not taught in class"? | Decides L-05, B-04, and G-05, worth 6 points. | Irghi | Partly answered 2026-11-28: the lecture slides and videos list the taught methods (`CONSTRAINT.md` section 6). Still open: the "poin 2–4" versus "2–5" range and whether Naive Bayes counts. |
-| Q-03 | Which models are allowed for the regression Kaggle bonus? The allowed list names only classifiers. | Decides K-02. Current assumption: from-scratch Linear Regression. Team reading since 2026-11-28: any regression algorithm in the references (`CONSTRAINT.md` section 1), such as KNN regression [21] or a regression tree [23]. Confirm on Teams. | Riantama | Open |
-| Q-04 | Which libraries are allowed outside the from-scratch classes: scikit-learn for preprocessing and PCA, imbalanced-learn, graphviz, networkx, ffmpeg, pandas? | Decides D-03 to D-05 and the three visual bonuses. The Kaggle submissions no longer depend on it: since round 2 the regression position imputer is the from-scratch `SoftmaxRegressionGD`, and no submitted pipeline fits a scikit-learn model. | Riantama | Open |
-| Q-05 | Is the release tag `v1.0` or `v2.0`? "X is the milestone number." | Decides X-01. | Mishael | Open |
-| Q-06 | Does "model must be saved and loaded" apply to every model or only Linear Regression? | Current assumption: every model. | Tiara | Open |
-| Q-07 | Is one final notebook expected, or one per task? | Check the template first. Decides N-01. | Riantama | Open |
+| Q-02 | Which algorithms count for the optimization bonus? The spec says "poin 2–4" in one place and "poin 2–5" in another. Does it apply to Naive Bayes, and what counts as "not taught in class"? | Decides L-05, B-04, and G-05, worth 6 points. | Irghi | Assumed 2026-11-28: Logistic Regression or KNN, Naive Bayes, Linear Regression, and SVM count, C4.5 does not, at most three algorithms. Taught methods earn nothing. Details in `CONSTRAINT.md` section 6. |
+| Q-03 | Which models are allowed for the regression Kaggle bonus? The allowed list names only classifiers. | Decides K-02. | Riantama | Assumed 2026-11-28: any from-scratch regression algorithm in the references (`CONSTRAINT.md` section 1), such as KNN regression [21] or a regression tree [23]. |
+| Q-04 | Which libraries are allowed outside the from-scratch classes: scikit-learn for preprocessing and PCA, imbalanced-learn, graphviz, networkx, ffmpeg, pandas? | Decides D-03 to D-05 and the three visual bonuses. | Riantama | Assumed 2026-11-28: common libraries are allowed outside `src/models/`, but no scikit-learn estimator that learns a predictor goes into a Kaggle pipeline. List in `CONSTRAINT.md` section 6. |
+| Q-05 | Is the release tag `v1.0` or `v2.0`? "X is the milestone number." | Decides X-01. | Mishael | Answered 2026-11-28: `v2.0`. |
+| Q-06 | Does "model must be saved and loaded" apply to every model or only Linear Regression? | Decides B-02, L-03, T-04, V-02, KN-02, G-04. | Tiara | Assumed 2026-11-28: every from-scratch model. |
+| Q-07 | Is one final notebook expected, or one per task? | Decides N-01. | Riantama | Answered 2026-11-28: two notebooks, `src/notebook_classification.ipynb` and `src/notebook_regression.ipynb`. |
 | Q-08 | May a group implement both Logistic Regression and KNN and use KNN on Kaggle? | Decides whether KNN can be a Kaggle model. | Riantama | Answered 2026-11-28: KNN is in the spec's allowed bonus list and in the references, and Q-10 puts every reference algorithm in scope. KNN is built (KN-01). |
-| Q-09 | The Kaggle team name format is `[GXX]-[Nama Kelompok]`. Are the brackets literal (`[G06]-[NamaTim]`) or placeholders (`G06-NamaTim`)? | The leaderboard bonus identifies groups by name. Check the team name when uploading the K-03 files. | Riantama | Open |
-| Q-10 | May SVM from scratch be used? It is in the references but not in the bonus paragraph. | Decides V-01, V-02, and K-04. | Riantama | Answered 2026-11-28 by an assistant in a private chat: SVM is expected ("malah harus"). The team extends the answer to every algorithm a reference explains. Repeat the question on the Teams post, covering that extension, so the answer is on record. |
+| Q-09 | The Kaggle team name format is `[GXX]-[Nama Kelompok]`. Are the brackets literal (`[G06]-[NamaTim]`) or placeholders (`G06-NamaTim`)? | The leaderboard bonus identifies groups by name. | Riantama | Answered 2026-11-28: `G06 - NamaTim`. |
+| Q-10 | May SVM from scratch be used? It is in the references but not in the bonus paragraph. | Decides V-01, V-02, and K-04. | Riantama | Answered 2026-11-28 by an assistant in a private chat: SVM is expected ("malah harus"). The team extends the answer to every algorithm a reference explains. |
