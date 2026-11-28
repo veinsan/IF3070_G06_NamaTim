@@ -1,6 +1,6 @@
 # Project Tasks — Tugas Besar 2 IF3070
 
-> **Last updated** 2026-11-16 · Hard deadline **Thu 3 Dec 2026 22.22 WIB** · Internal target **Wed 2 Dec 2026**
+> **Last updated** 2026-11-28 · Hard deadline **Thu 3 Dec 2026 22.22 WIB** · Internal target **Wed 2 Dec 2026**
 
 Task IDs, dependencies, and completion criteria come from `ARCHITECTURE.md`. Status is one of **Pending**, **In progress**, **Blocked**, or **Done**. Mark a task **Done** only after its completion criteria have been checked, and write what was checked in the last column.
 
@@ -34,7 +34,7 @@ Update this table whenever a task changes to **Done**.
 | T-02 | Null handling in the tree | Mishael | 3 | Pending | After T-01. |
 | L-01 | Logistic regression core | Irghi | 4 | Pending | Start after S-01. |
 | L-02 | L1, L2, Elastic Net | Irghi | 3 | Pending | After L-01. |
-| B-01 | Naive Bayes core | Levina | 4 | Pending | Start after S-01. |
+| B-01 | Naive Bayes core | Levina | 4 | Pending | Start after S-01. Follow lecture [5] (counts, Laplace smoothing); cite the Gaussian part. |
 | G-01 | Linear regression core | Tiara | 4 | Pending | Start after S-01. |
 | G-02 | L2 and L1 | Tiara | 3 | Pending | After G-01. |
 | G-03 | Normal equation comparator | Tiara | 1 | Pending | After G-01. |
@@ -44,27 +44,27 @@ Update this table whenever a task changes to **Done**.
 | ID | Task | Owner | Pts | Status | Next step or verification |
 | --- | --- | --- | --- | --- | --- |
 | D-03 | Encoding, scaling, imbalance | Riantama | 4 | Pending | After D-02. Classes are balanced (4,027 / 3,994). Library use depends on Q-04. |
-| D-04 | Feature selection | Riantama | 2 | Pending | After D-03. |
+| D-04 | Feature selection | Riantama | 2 | Pending | After D-03. Target-based selection goes inside the CV folds. |
 | D-05 | PCA | Riantama | 2 | Pending | After D-03. |
-| T-03 | Tree overfitting control | Mishael | 3 | Pending | Pruning method follows the lecture transcripts. |
+| T-03 | Tree overfitting control | Mishael | 3 | Pending | Pruning method follows the lecture videos [10]. The slide PDFs in `materi/` do not cover DTL. |
 | T-04 | Tree save/load and scikit-learn comparison | Mishael | 3 | Pending | Needs D-06. |
 | T-05 | Bonus: tree image with `top_n` | Mishael | 3 | Pending | Rendering tool depends on Q-04. |
 | L-03 | Logistic regression save/load and comparison | Irghi | 3 | Pending | Needs D-06. |
 | L-04 | Bonus: contour and trajectory video | Irghi | 4 | Pending | Video tool depends on Q-04. |
-| L-05 | Bonus: optimizer for logistic regression | Irghi | 3 | Pending | Pick the algorithm after Q-02. Find the reference first. |
+| L-05 | Bonus: optimizer for logistic regression | Irghi | 3 | Pending | Avoid the taught list in `CONSTRAINT.md` section 6. Find the reference first. |
 | B-02 | Naive Bayes save/load and comparison | Levina | 3 | Pending | Needs D-06. |
 | B-03 | Bonus: Naive Bayes graph | Levina | 2 | Pending | Rendering tool depends on Q-04. |
-| B-04 | Bonus: optimizer for Naive Bayes | Levina | 3 | Pending | Depends on Q-02. May move to another algorithm. |
+| B-04 | Bonus: optimizer for Naive Bayes | Levina | 3 | Pending | Depends on Q-02 (which algorithms count). May move to another algorithm. Avoid the taught list in `CONSTRAINT.md` section 6. |
 | G-04 | Linear regression save/load, comparison, plots | Tiara | 4 | Pending | Needs D-06. |
-| G-05 | Bonus: optimizer for linear regression | Tiara | 3 | Pending | Pick the algorithm after Q-02. Find the reference first. |
+| G-05 | Bonus: optimizer for linear regression | Tiara | 3 | Pending | Avoid the taught list in `CONSTRAINT.md` section 6. Find the reference first. |
 
 ## M3 — Kaggle and integration (Mon 30 Nov 2026)
 
 | ID | Task | Owner | Pts | Status | Next step or verification |
 | --- | --- | --- | --- | --- | --- |
-| K-01 | Kaggle classification | Riantama | 5 | Done | Single from-scratch LR in `src/kaggle/models.py` (own Kaggle models, `src/models/` untouched). Round 2 (2026-11-18), repeated stratified 5-fold x3 CV AUC: submission 1 (thermometer 32 bins for columns with > 10 distinct values + a second thermometer copy for `indeks_google = 1`, L2 3e-3) 0.98899 ± 0.0012, gap +0.006, +0.00094 ± 0.00044 (2 SE) over round 1; submission 2 (same + 30 score-test pairs) 0.98934 ± 0.0011, gap +0.007. Public LB 0.98569 / 0.98834 (round 1: CV 0.98806 / 0.98754, public 0.98454 / 0.98474). Best C4.5 0.969, best NB 0.948. Plateau: 11 runs after the best gave no paired gain > 2 SE. Log in `output/experiments/classification_log.md` (section Round 2). |
-| K-02 | Kaggle regression | Riantama | 3 | Done | From-scratch GD Linear Regression (Q-03 strict reading). Round 2 (2026-11-18), repeated 5-fold x3 CV RMSE: submission 1 (L1 1e-4) 0.40470 ± 0.006, submission 2 (L2 1e-5) 0.40542, baseline 6.9676; -0.00468 ± 0.00118 (2 SE) over round 1 (0.40937 / 0.40988). Public LB 0.39971 / 0.40005 (round 1: 0.39960 / 0.39966, the same within public noise). Round 2 adds a thermometer on reaksi, potensi, ketenangan, usia, and money, separate slopes for imputed money, and a from-scratch softmax position imputer (no scikit-learn in the submitted pipeline). GD matches the normal equation (max prediction difference 2e-5). Plateau: 11 runs after the best gave no paired gain > 2 SE. Log in `output/experiments/regression_log.md` (section Round 2). |
-| K-03 | Submissions and reproducibility check | Riantama | 2 | Done | Round 2 rewrote all four files in `output/submissions/` (`classification_1/2.csv`, `regression_1/2.csv`), each validated against `sample_submission.csv` (`tests/test_kaggle_submit.py`). `python -m src.kaggle.submit` and a fresh-kernel `python -m nbconvert --execute` of `src/experiments/kaggle_classification.ipynb` and `kaggle_regression.ipynb` write byte-identical files (sha256 in `output/experiments/submission_hashes_script.sha`). All four were uploaded by the user on 2026-11-18 (agent does not submit); final selection is both files per competition. The leaderboard team name is checked at upload time under Q-09. |
+| K-01 | Kaggle classification | Riantama | 5 | Done | Single from-scratch LR in `src/kaggle/models.py` (own Kaggle models, `src/models/` untouched). Round 4 (2026-11-20), repeated stratified 5-fold x3 CV AUC: submission 1 (round 3 submission 1 features + score-test base models at alpha 5e-3 + a second score-test stage of 200 (thermometer bit) x (column) varying-coefficient products at 8x L2; elastic net alpha 3e-3, l1_ratio 0.05) 0.99056 ± 0.0011, gap +0.0062, +0.00059 ± 0.00017 (2 SE) over round 3 submission 1 and +0.00081 ± 0.00019 over round 3 submission 2; submission 2 (same features, median imputation, L2) 0.99037 ± 0.0011, +0.00041 ± 0.00016 / +0.00062 ± 0.00017 over the round 3 files. Round 3: CV 0.98996 / 0.98975, public 0.98805 / 0.98781. Best C4.5 0.969, best NB 0.948. Plateau: 10 runs after the best gave no paired gain > 2 SE. Log in `output/experiments/classification_log.md` (section Round 4). |
+| K-02 | Kaggle regression | Riantama | 3 | Done | From-scratch GD Linear Regression (Q-03 strict reading). Round 4 (2026-11-20), repeated 5-fold x3 CV RMSE: submission 1 (GD L1 2e-4) 0.37678 ± 0.006, submission 2 (GD L2 1e-5) 0.37927, baseline 6.9676; -0.01132 ± 0.00086 (2 SE, all 15 folds better) over round 3 submission 1 and -0.00985 ± 0.00116 over round 3 submission 2 (round 3: CV 0.38811 / 0.38912, public 0.39733 / 0.39743). Round 4 treats a zero market value or wage as missing (77 no-club rows had been extreme leverage points, -0.0063) and adds varying-coefficient terms (thermometer bits of a x scaled b): 8 fixed pairs (age slope varies with potential, reactions, and money; potential and reactions slopes vary with age and with each other) plus 4 pairs chosen in the training data by a score test (-0.0050 together with the doubled L1). GD L2 matches the normal equation (max prediction difference 7.1e-5). Plateau: 11 runs after the best gave no paired gain > 2 SE; ablations show the round 3 features are not fragile. Log in `output/experiments/regression_log.md` (section Round 4). |
+| K-03 | Submissions and reproducibility check | Riantama | 2 | Done | Round 4 rewrote all four files in `output/submissions/` (`classification_1/2.csv`, `regression_1/2.csv`), each validated against `sample_submission.csv` (`tests/test_kaggle_submit.py`). `python -m src.kaggle.submit` and a fresh-kernel `python -m nbconvert --execute` of `src/experiments/kaggle_classification.ipynb` and `kaggle_regression.ipynb` write byte-identical files (sha256 in `output/experiments/submission_hashes_script.sha`). The four round 4 files still have to be uploaded by the user (agent does not submit). Up to 3 final picks per competition, chosen by CV: both round 4 files plus the third-best CV file already uploaded (round 3 submission 1 in both competitions). The leaderboard team name is checked at upload time under Q-09. |
 | C-01 | Bonus: cost-sensitive classification | Levina | 5 | Pending | Positive class is phishing (1). A False Positive is a legitimate site flagged as phishing. |
 | N-01 | Assemble the final notebook | Riantama | 3 | Pending | Download the template from the spec link first. |
 | X-04 | Curate `output/` | Tiara | 2 | Pending | After N-01. |
@@ -90,7 +90,7 @@ Ask these as comments on the assignment post in Teams. The assistants do not ans
 | ID | Question | Why it matters | Asked by | Status |
 | --- | --- | --- | --- | --- |
 | Q-01 | What is the real dataset? The story says phishing and football, the dataset section says lodging cancellations. | Sets the target type, the positive class for C-01, and whether classification is binary. | Riantama | Answered 2026-11-16 by the Kaggle pages: binary phishing classification and player rating regression. See `KAGGLE.md`. |
-| Q-02 | Which algorithms count for the optimization bonus? The spec says "poin 2–4" in one place and "poin 2–5" in another. Does it apply to Naive Bayes, and what counts as "not taught in class"? | Decides L-05, B-04, and G-05, worth 6 points. | Irghi | Open |
+| Q-02 | Which algorithms count for the optimization bonus? The spec says "poin 2–4" in one place and "poin 2–5" in another. Does it apply to Naive Bayes, and what counts as "not taught in class"? | Decides L-05, B-04, and G-05, worth 6 points. | Irghi | Partly answered 2026-11-28: the lecture slides list the taught methods (`CONSTRAINT.md` section 6). Still open: the "poin 2–4" versus "2–5" range and whether Naive Bayes counts. |
 | Q-03 | Which models are allowed for the regression Kaggle bonus? The allowed list names only classifiers. | Decides K-02. Current assumption: from-scratch Linear Regression. | Riantama | Open |
 | Q-04 | Which libraries are allowed outside the from-scratch classes: scikit-learn for preprocessing and PCA, imbalanced-learn, graphviz, networkx, ffmpeg, pandas? | Decides D-03 to D-05 and the three visual bonuses. The Kaggle submissions no longer depend on it: since round 2 the regression position imputer is the from-scratch `SoftmaxRegressionGD`, and no submitted pipeline fits a scikit-learn model. | Riantama | Open |
 | Q-05 | Is the release tag `v1.0` or `v2.0`? "X is the milestone number." | Decides X-01. | Mishael | Open |

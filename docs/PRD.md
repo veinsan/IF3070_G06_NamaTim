@@ -1,6 +1,6 @@
 # PRD — Tugas Besar 2 IF3070: Supervised Learning
 
-> **Status** Draft v1 · **Owner** Riantama Putra (18224061) · **Team** G06 IndomaretLabtekV · **Last updated** 2026-11-16
+> **Status** Draft v1 · **Owner** Riantama Putra (18224061) · **Team** G06 IndomaretLabtekV · **Last updated** 2026-11-28
 >
 > **Source** `docs/Spesifikasi Tugas Besar 2 IF3070 Dasar Inteligensi Artifisial 2026-2027.md` (spec v1.0, 12/11/2026). If this PRD and the spec disagree, the spec wins and this file gets fixed.
 
@@ -50,9 +50,9 @@ The work is graded on mandatory items plus up to 20 bonus points. Five people sh
 
 ### Data pipeline
 
-- **FR-01** Data cleaning handles missing values, duplicates, and invalid values. Each step has a stated reason.
+- **FR-01** Data cleaning handles missing values, duplicates, and invalid values. Rows are removed from training data only, so every test row still gets a prediction. Each step has a stated reason.
 - **FR-02** Data transformation covers categorical encoding, normalization or standardization of numeric features, and class-imbalance handling.
-- **FR-03** Feature selection identifies the features relevant to the target.
+- **FR-03** Feature selection identifies the features relevant to the target. Selection that looks at the target is fitted inside each cross-validation training fold.
 - **FR-04** Dimensionality reduction (PCA or similar) is implemented and evaluated. It stays in the final pipeline only if it helps, with the reason recorded.
 - **FR-05** Models are validated with a train-test split or k-fold cross-validation.
 - **FR-06** Preprocessing is fitted on training data only. Training and test data are never combined.
@@ -61,7 +61,7 @@ The work is graded on mandatory items plus up to 20 bonus points. Five people sh
 
 - **FR-07** Decision Tree Learning from scratch using **C4.5**. It handles numeric features, categorical features, and null values.
 - **FR-08** Logistic Regression from scratch with L1, L2, and Elastic Net regularization. (Chosen over KNN, see `ARCHITECTURE.md` decision A-2.)
-- **FR-09** Naive Bayes from scratch.
+- **FR-09** Naive Bayes from scratch, following lecture [5]: probabilities from counts with Laplace smoothing. A Gaussian likelihood for numeric features is cited.
 - **FR-10** FR-07 to FR-09 are also built with scikit-learn and compared with the from-scratch versions. The tree comparison uses `DecisionTreeClassifier(criterion='entropy', ccp_alpha=...)`.
 - **FR-11** Linear Regression from scratch for the regression task. Training uses batch or mini-batch gradient descent. It supports L2 and L1 regularization. Numeric features are standardized before training. The bias term is not regularized. The normal equation may be added as a comparator.
 - **FR-12** Linear Regression is compared with scikit-learn `LinearRegression`, `Ridge`, and `Lasso` using at least MAE, RMSE, and R², with visualizations such as predicted versus actual and a residual plot.
@@ -82,8 +82,8 @@ The work is graded on mandatory items plus up to 20 bonus points. Five people sh
 | FR-B2 | Image of the decision tree branches, with a parameter for the top-N branches shown. | 2 | Mishael |
 | FR-B3 | Video of the log-loss contour lines and the (θ₀, θ₁) trajectory during training. | 2 | Irghi |
 | FR-B4 | Graph image of the relationship between features and the class variable in Naive Bayes. | 2 | Levina |
-| FR-B5 | An optimization algorithm not taught in class, explained and referenced, for up to three algorithms. No reference means no points. | 6 (2 each) | Irghi, Levina, Tiara |
-| FR-B6 | Cost-sensitive classification where a False Positive costs twice a False Negative. The positive class is phishing (1), so a False Positive is a legitimate site flagged as phishing. A notebook section plus analysis in the report. | 3 | Levina |
+| FR-B5 | An optimization algorithm not taught in class, explained and referenced, for up to three algorithms. No reference means no points. Methods shown in the lectures do not count (`CONSTRAINT.md` section 6, Q-02). | 6 (2 each) | Irghi, Levina, Tiara |
+| FR-B6 | Cost-sensitive classification where a False Negative costs twice a False Positive (spec v1.2). The positive class is phishing (1), so a False Negative is a phishing site that gets through. A notebook section plus analysis in the report. | 3 | Levina |
 
 The spec also lists "Plis baca lorenya" for 100 obrigado. It carries no points. Everyone reads the lore.
 

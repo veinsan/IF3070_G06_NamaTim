@@ -28,16 +28,38 @@ REG_PREP = dict(
     # columns, separate slopes for imputed money
     pos_clf="scratch", pos_feats="attrs_cat", thermo=("reaksi", "potensi", "ketenangan", "usia") + _MONEY,
     thermo_bins=16, money_nan_x=True,
+    # round 3: one imputation regression per missingness pattern (a missing market value is predicted from the
+    # release clause), separate for goalkeepers; thermometer edges at the 97th and 99th percentiles; age one-hot up
+    # to 38; 2x L1 on the thermometer block
+    impute_chain="pattern", impute_gk=True, thermo_top=(0.97, 0.99), age_hi=38, block_scale={"thr_": 0.5},
+)
+# round 3: the position classifier uses every numeric column and their squares
+REG_PREP["pos_feats"] = "all_sq_cat"
+# round 4: a zero market value or wage is missing (players without a club); varying coefficients: thermometer bits of
+# a x scaled b for 8 fixed pairs, plus 4 pairs chosen in the training data by a score test
+REG_PREP.update(
+    money_zero_nan=True,
+    thermo_x=(("potensi", "usia"), ("reaksi", "usia"), ("usia", "potensi"), ("usia", "reaksi"), ("potensi", "reaksi"),
+              ("reaksi", "potensi"), ("nilai_pasar", "usia"), ("gaji", "usia")),
+    thermo_x_k=4,
 )
 
 # round 2: thermometer for every column with > 10 distinct values, plus a second thermometer copy for indeks_google = 1
 CLS_PREP = dict(bins=32, bins_mode="thermo", bins_min_unique=10, split_by="indeks_google", split_what="thermo")
+# round 3: 30 score-test pairs with 8x the L2 on the pair block (column scale 0.35)
+CLS_PAIRS = dict(CLS_PREP, pairs_score=30, block_scale={"pair": 0.35})
+# round 4: per-pattern regression imputation (round 3), score-test base models at alpha 5e-3, and a second stage of
+# 200 (thermometer bit of a) x (scaled b) products with 8x the L2
+CLS_POOL = dict(CLS_PAIRS, impute="pattern", pairs_alpha=5e-3, pairs2_pool="thr", pairs2_k=200,
+                block_scale={"pair": 0.35, "pair2": 0.35})
 
 FINAL = {
-    "classification_1": dict(prep=CLS_PREP, model=dict(penalty="l2", alpha=3e-3, n_iter=20000)),
-    "classification_2": dict(prep=dict(CLS_PREP, pairs_score=30, pairs_alpha=3e-3),
-                             model=dict(penalty="l2", alpha=3e-3, n_iter=20000)),
-    "regression_1": dict(prep=REG_PREP, model=dict(penalty="l1", alpha=1e-4, n_iter=60000, tol=1e-9)),
+    # round 4 submission 1: elastic net with 5% L1 (same CV as L2, smaller gap, sparser weights) (r4_pb_en)
+    "classification_1": dict(prep=CLS_POOL, model=dict(penalty="elasticnet", alpha=3e-3, l1_ratio=0.05, n_iter=20000)),
+    # round 4 submission 2: the same features with median imputation and L2, the imputation hedge (r4_pb_med)
+    "classification_2": dict(prep=dict(CLS_POOL, impute="median"), model=dict(penalty="l2", alpha=3e-3, n_iter=20000)),
+    # round 4: L1 2e-4 (the larger matrix needs twice the L1 of round 3)
+    "regression_1": dict(prep=REG_PREP, model=dict(penalty="l1", alpha=2e-4, n_iter=60000, tol=1e-9)),
     "regression_2": dict(prep=REG_PREP, model=dict(penalty="l2", alpha=1e-5, n_iter=60000, tol=1e-9)),
 }
 

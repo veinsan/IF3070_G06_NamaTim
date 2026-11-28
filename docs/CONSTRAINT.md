@@ -1,6 +1,6 @@
 # CONSTRAINT — Rules That Cannot Be Broken
 
-> **Last updated** 2026-11-16 · Applies to every team member and to the coding agent.
+> **Last updated** 2026-11-28 · Applies to every team member and to the coding agent. Lecture numbers [1] to [5] refer to the spec's reference list; the slides are in `materi/`.
 
 Breaking a rule in sections 1 to 4 can void the Kaggle bonus, zero the Kaggle Submission score, or fail the whole group (grade E for plagiarism). When a rule here and a clever idea disagree, the rule wins. When a rule here and the spec disagree, the spec wins and this file gets fixed.
 
@@ -32,7 +32,7 @@ What is required instead:
 - **Build what the spec asks.** Do not replace a required algorithm with a different one, and do not skip a required part:
   - Decision tree: C4.5, handling numeric features, categorical features, and null values.
   - Logistic Regression: L1, L2, and Elastic Net.
-  - Naive Bayes.
+  - Naive Bayes: the lecture version [5] estimates P(class) and P(feature | class) from counts and adds Laplace smoothing (+1 per count) so no probability is zero. A Gaussian likelihood for numeric features is not in the slides, so its source is cited.
   - Linear Regression: batch or mini-batch gradient descent, L2 and L1, standardized numeric features, bias not regularized. The normal equation is only a comparator.
   - scikit-learn tree comparison: `DecisionTreeClassifier(criterion='entropy', ccp_alpha=...)`.
   - Regression comparison: `LinearRegression`, `Ridge`, and `Lasso`, with at least MAE, RMSE, and R².
@@ -44,7 +44,8 @@ What is required instead:
 - Training data and test data are never concatenated or merged.
 - Test features may be inspected to check for distribution shift, but nothing is fitted on them.
 - Every preprocessing step learns its statistics from training data only, then transforms the test data.
-- During cross-validation, preprocessing is fitted inside each training fold.
+- During cross-validation, preprocessing is fitted inside each training fold. This includes imputation, scaling, PCA, and any feature selection that looks at the target (correlation, chi-squared, mutual information).
+- Rows are removed from training data only (duplicates, outliers, rows with nulls). Every test row needs a prediction, so test rows are imputed or clipped, never dropped.
 - Kaggle data stays in `data/`, which is git-ignored.
 
 ## 4. Reproducibility
@@ -65,7 +66,8 @@ Until the assistants answer, take the strict reading.
 
 | Question | Strict reading used for now |
 | --- | --- |
+| Q-02 What counts as "not taught in class" for the optimization bonus | Anything the lectures show earns no bonus: best guess, one-factor-at-a-time, and grid search for hyperparameters [2]; forward selection, backward elimination, and randomized hill climbing for features [3]; the course's local search algorithms [1]. Plain gradient descent is the baseline. |
 | Q-03 Regression models for the Kaggle bonus | From-scratch Linear Regression only |
-| Q-04 Libraries outside the from-scratch classes | pandas, NumPy, and matplotlib only. Ask before adding anything else. |
+| Q-04 Libraries outside the from-scratch classes | pandas, NumPy, and matplotlib only. Ask before adding anything else. The `KNNImputer` example in lecture [3] does not change this. |
 | Q-08 KNN alongside Logistic Regression | Not built |
 | Q-09 Brackets in the Kaggle team name | Use the format literally: `[G06]-[IndomaretLabtekV]` |
