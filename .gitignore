@@ -4,6 +4,9 @@ skill/
 # Kaggle data is downloaded locally
 data/
 
+# Personal session notes, kept on one laptop only
+docs/session-summary-kaggle.md
+
 __pycache__/
 .ipynb_checkpoints/
 .venv/

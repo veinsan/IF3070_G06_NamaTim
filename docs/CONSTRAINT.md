@@ -1,6 +1,6 @@
 # CONSTRAINT — Rules That Cannot Be Broken
 
-> **Last updated** 2026-11-28 · Applies to every team member and to the coding agent. Numbers [1] to [26] refer to the spec's reference list. The slides, the video transcripts (`materi_machine_learning.md`), the k-NN paper, and the GeeksforGeeks pages are in `materi/`.
+> **Last updated** 2026-11-28 · Applies to every team member and to the coding agent. Numbers [1] to [26] refer to the reference list in the spec (`docs/Spesifikasi Tugas Besar 2 ... .md`), which links to each slide deck, video, and article.
 
 Breaking a rule in sections 1 to 4 can void the Kaggle bonus, zero the Kaggle Submission score, or fail the whole group (grade E for plagiarism). When a rule here and a clever idea disagree, the rule wins. When a rule here and the spec disagree, the spec wins and this file gets fixed.
 
