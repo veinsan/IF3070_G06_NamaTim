@@ -229,29 +229,29 @@ Nilai diberikan berdasarkan peringkat *leaderboard* **Kaggle (70% Classification
   2. Rank 4–5: 3 poin
   3. Rank 6–10: 1 poin
 
-1. **DTL** (2 poin)
+2. **DTL** (2 poin)
 
 Hasilkan **gambar percabangan tree** (format berkas dibebaskan). Tambahkan parameter untuk mengatur *top-N* percabangan yang ditampilkan dalam gambar.
 
-1. ***Logistic Regression*** (2 poin)
+3. ***Logistic Regression*** (2 poin)
 
 Hasilkan **video** yang menampilkan garis kontur fungsi *loss* (*log-loss*) dan lintasan parameter (θ₀, θ₁) selama *training*.
 
-1. ***Naive Bayes***(2 poin)
+4. ***Naive Bayes***(2 poin)
 
 Hasilkan **gambar graf** yang menampilkan hubungan antarfitur dan variabel kelas.
 
-1. **Algoritma poin 2–4** (2 poin per algoritma, maksimum 6 poin)
+5. **Algoritma poin 2–4** (2 poin per algoritma, maksimum 6 poin)
 
 Implementasikan algoritma untuk **mengoptimasi model** (selain algoritma yang telah diajarkan di kelas). Jelaskan bagaimana algoritma tersebut dapat mengoptimasi model. Sertakan juga referensi/sumbernya **(tanpa referensi, poin bonus ini dianulir)**.
 
-1. **Cost-sensitive classification** (3 poin)
+6. **Cost-sensitive classification** (3 poin)
 
 Tidak semua kesalahan prediksi bernilai sama. Pada klasifikasi *phishing* ini, *False Negative* (*phishing* lolos) lebih mahal daripada *False Positive* (alarm palsu), karena kredensial pengguna bisa dicuri. Asumsikan biaya *False Negative* dua kali biaya *False Positive*.
 
 Bagaimana penanganan Anda berubah? Jelaskan pilihan ambang keputusan, pembobotan kelas, atau pendekatan lain, lalu bandingkan dampaknya terhadap biaya keseluruhan dan metrik evaluasi. Tambahkan bagian ini di *notebook* dan cantumkan analisisnya di laporan Anda.
 
-1. **Plis baca lorenya :) 🙏 [100 obrigado]**
+7. **Plis baca lorenya :) 🙏 [100 obrigado]**
 
 # Referensi
 
