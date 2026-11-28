@@ -1,6 +1,6 @@
 # CONSTRAINT — Rules That Cannot Be Broken
 
-> **Last updated** 2026-11-28 · Applies to every team member and to the coding agent. Lecture numbers [1] to [5] refer to the spec's reference list; the slides are in `materi/`.
+> **Last updated** 2026-11-28 · Applies to every team member and to the coding agent. Numbers [1] to [26] refer to the spec's reference list. The slides, the video transcripts (`materi_machine_learning.md`), the k-NN paper, and the GeeksforGeeks pages are in `materi/`.
 
 Breaking a rule in sections 1 to 4 can void the Kaggle bonus, zero the Kaggle Submission score, or fail the whole group (grade E for plagiarism). When a rule here and a clever idea disagree, the rule wins. When a rule here and the spec disagree, the spec wins and this file gets fixed.
 
@@ -30,11 +30,16 @@ What is required instead:
 - **From scratch means from scratch.** Classes in `src/models/` use math libraries only (NumPy and similar). No scikit-learn, no SciPy optimizers, and no other machine learning library inside them.
 - **scikit-learn is the comparator.** It is used for the counterpart models required by the spec. Its use anywhere else waits for the answer to Q-04.
 - **Build what the spec asks.** Do not replace a required algorithm with a different one, and do not skip a required part:
-  - Decision tree: C4.5, handling numeric features, categorical features, and null values.
-  - Logistic Regression: L1, L2, and Elastic Net.
+  - Decision tree: C4.5, handling numeric features, categorical features, and null values. The lecture version [8] to [13]:
+    - Split choice by gain ratio, Gain / SplitInformation [13]. When SplitInformation is near zero, gain ratio is applied only to attributes with at least average gain [13].
+    - Numeric attributes get a binary split at a threshold between sorted neighbouring values, chosen by information gain alongside the other attributes [11].
+    - Missing values follow C4.5 [12]. Gain uses only rows where the attribute is known and is scaled by the known fraction. A row with a missing value goes down every branch with a fractional weight, at fit and at predict time. No imputation runs before the tree.
+    - Overfitting is handled by post-pruning from [10]: reduced-error pruning on a validation split, rule post-pruning, or pruning on the training data with a pessimistic error estimate. Depth and sample limits may be added. Any estimate formula that is not in the lecture is cited.
+    - An empty branch becomes a leaf with the parent's majority class [8], [22].
+  - Logistic Regression: L1, L2, and Elastic Net, with the bias not penalized. The lecture version [15], [16] fits the weights by maximum likelihood with stochastic gradient ascent, visiting rows in a shuffled order with a fixed seed, and predicts class 1 when p >= 0.5. The penalty terms and any other optimizer are not in the lectures, so their sources are cited.
   - Naive Bayes: the lecture version [5] estimates P(class) and P(feature | class) from counts and adds Laplace smoothing (+1 per count) so no probability is zero. A Gaussian likelihood for numeric features is not in the slides, so its source is cited.
   - Linear Regression: batch or mini-batch gradient descent, L2 and L1, standardized numeric features, bias not regularized. The normal equation is only a comparator.
-  - scikit-learn tree comparison: `DecisionTreeClassifier(criterion='entropy', ccp_alpha=...)`.
+  - scikit-learn tree comparison: `DecisionTreeClassifier(criterion='entropy', ccp_alpha=...)`. This is a CART-style tree with binary splits and cost-complexity pruning [23], not C4.5, so the report explains the differences instead of expecting identical trees.
   - Regression comparison: `LinearRegression`, `Ridge`, and `Lasso`, with at least MAE, RMSE, and R².
   - Every model can be saved and loaded.
 - **Follow the lectures first.** A method taken or adapted from the internet is cited in a code comment and in the report references. An optimization bonus without a reference earns nothing.
@@ -66,7 +71,7 @@ Until the assistants answer, take the strict reading.
 
 | Question | Strict reading used for now |
 | --- | --- |
-| Q-02 What counts as "not taught in class" for the optimization bonus | Anything the lectures show earns no bonus: best guess, one-factor-at-a-time, and grid search for hyperparameters [2]; forward selection, backward elimination, and randomized hill climbing for features [3]; the course's local search algorithms [1]. Plain gradient descent is the baseline. |
+| Q-02 What counts as "not taught in class" for the optimization bonus | Anything the lectures show earns no bonus: best guess, one-factor-at-a-time, and grid search for hyperparameters [2]; forward selection, backward elimination, and randomized hill climbing for features [3]; the course's local search algorithms [1]. Training and pruning shown in the lectures also earn nothing: stochastic gradient ascent [16], batch and mini-batch gradient descent (named in the spec), the pruning methods in [10], and the attribute-cost measures in [14]. Plain gradient descent is the baseline. |
 | Q-03 Regression models for the Kaggle bonus | From-scratch Linear Regression only |
 | Q-04 Libraries outside the from-scratch classes | pandas, NumPy, and matplotlib only. Ask before adding anything else. The `KNNImputer` example in lecture [3] does not change this. |
 | Q-08 KNN alongside Logistic Regression | Not built |

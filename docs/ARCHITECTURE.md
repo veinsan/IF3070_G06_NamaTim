@@ -114,13 +114,13 @@ Model tasks use toy data and `sklearn.datasets` for their tests, so they do not 
 | D-04 | Feature selection | Riantama | 2 | M2 | D-03 | Selection that looks at the target is fitted inside each CV training fold. The selected features and the selection evidence are recorded. Validation score with and without selection is reported. |
 | D-05 | Dimensionality reduction (PCA) | Riantama | 2 | M2 | D-03 | Validation score with and without PCA is reported, and the keep or drop decision is written down. |
 | D-06 | Validation harness: split, k-fold, classification and regression metrics | Riantama | 3 | M1 | S-01 | The same seed gives the same folds. Metrics match the scikit-learn metric functions on a toy example. |
-| T-01 | C4.5 core: entropy, gain ratio, categorical splits, numeric threshold splits | Mishael | 6 | M1 | S-01 | On a toy set with numeric and categorical features, held-out accuracy is within 5 points of `DecisionTreeClassifier(criterion='entropy')`. |
-| T-02 | Null handling at fit and predict time | Mishael | 3 | M1 | T-01 | Fit and predict run on data with `NaN` in numeric and categorical columns, with no prior imputation. |
-| T-03 | Overfitting control: depth and sample limits, plus pruning as taught in the lectures | Mishael | 3 | M2 | T-01 | A pruned tree has fewer nodes than the unpruned tree and its validation accuracy does not drop. |
-| T-04 | Save and load, scikit-learn comparison with metrics and plots | Mishael | 3 | M2 | T-02, D-06 | A loaded model predicts the same as before saving. The comparison table and figure are in `output/`. |
+| T-01 | C4.5 core: entropy, gain ratio, categorical splits, numeric threshold splits | Mishael | 6 | M1 | S-01 | On a toy set with numeric and categorical features, held-out accuracy is within 5 points of `DecisionTreeClassifier(criterion='entropy')`. On the lecture Play Tennis data, the root is Outlook with gain 0.246 and Gain(Humidity) is 0.151 [9]. |
+| T-02 | Null handling at fit and predict time, C4.5 fractional method [12] | Mishael | 3 | M1 | T-01 | Fit and predict run on data with `NaN` in numeric and categorical columns, with no prior imputation. Gain is scaled by the known fraction, and a row with a missing value is split across branches by weight. |
+| T-03 | Overfitting control: depth and sample limits, plus post-pruning from lecture [10] (reduced-error, rule post-pruning, or pessimistic estimate on training data) | Mishael | 3 | M2 | T-01 | A pruned tree has fewer nodes than the unpruned tree and its validation accuracy does not drop. |
+| T-04 | Save and load, scikit-learn comparison with metrics and plots | Mishael | 3 | M2 | T-02, D-06 | A loaded model predicts the same as before saving. The comparison table and figure are in `output/`. The write-up explains that scikit-learn grows a CART-style binary tree with cost-complexity pruning [23], not C4.5. |
 | T-05 | Bonus: tree image with a `top_n` parameter | Mishael | 3 | M2 | T-01 | Two different `top_n` values produce two different images, each showing that number of branches. |
-| L-01 | Logistic regression core: sigmoid, log-loss, gradient training | Irghi | 4 | M1 | S-01 | On a toy set, accuracy is within 2 points of scikit-learn `LogisticRegression` and the loss decreases over iterations. |
-| L-02 | L1, L2, and Elastic Net, bias excluded | Irghi | 3 | M1 | L-01 | A larger `alpha` shrinks the weight norm. L1 drives some weights to zero. The bias is unaffected by the penalty term. |
+| L-01 | Logistic regression core: sigmoid, log-loss, maximum likelihood by stochastic gradient ascent as in lecture [16] | Irghi | 4 | M1 | S-01 | On a toy set, accuracy is within 2 points of scikit-learn `LogisticRegression` and the loss decreases over iterations. |
+| L-02 | L1, L2, and Elastic Net, bias excluded | Irghi | 3 | M1 | L-01 | The penalty source is cited, since the lectures do not cover it. A larger `alpha` shrinks the weight norm. L1 drives some weights to zero. The bias is unaffected by the penalty term. |
 | L-03 | Save and load, scikit-learn comparison per penalty | Irghi | 3 | M2 | L-02, D-06 | A loaded model predicts the same as before saving. The comparison table and figure are in `output/`. |
 | L-04 | Bonus: video of log-loss contours and the (θ₀, θ₁) trajectory | Irghi | 4 | M2 | L-01 | A playable video file in `output/` shows contour lines and the path moving toward the minimum. |
 | L-05 | Bonus: optimization algorithm not taught in class, with reference | Irghi | 3 | M2 | L-01, Q-02 | The algorithm is not on the taught list in `CONSTRAINT.md` section 6 (Q-02). The optimizer reaches a loss no worse than plain gradient descent on the same data. Its source is cited in the code and the report. |
@@ -154,7 +154,7 @@ Model tasks use toy data and `sklearn.datasets` for their tests, so they do not 
 These failure modes are likely and easy to miss. Each one belongs to the task named.
 
 1. **Unseen category in test data** — Encoders, Naive Bayes, and the tree must not crash or return zero probability (D-03, B-01, T-01).
-2. **Nulls at prediction time** — The tree must predict rows with missing values (T-02).
+2. **Nulls at prediction time** — The tree must predict rows with missing values (T-02). A categorical value with no training rows at a node falls back to the parent's majority class (T-01).
 3. **Zero-variance feature** — Standardization must not divide by zero (D-03).
 4. **Numeric underflow** — Naive Bayes multiplies many small probabilities, so it works in log-space. Logistic regression clips before `log` (B-01, L-01).
 5. **Unseeded randomness** — Shuffles, splits, and weight initialization take a seed, or the Kaggle result is not reproducible (D-06, L-01, G-01, K-03).

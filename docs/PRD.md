@@ -59,8 +59,8 @@ The work is graded on mandatory items plus up to 20 bonus points. Five people sh
 
 ### Models
 
-- **FR-07** Decision Tree Learning from scratch using **C4.5**. It handles numeric features, categorical features, and null values.
-- **FR-08** Logistic Regression from scratch with L1, L2, and Elastic Net regularization. (Chosen over KNN, see `ARCHITECTURE.md` decision A-2.)
+- **FR-07** Decision Tree Learning from scratch using **C4.5**. It handles numeric features, categorical features, and null values, following lectures [10] to [13]: gain ratio, threshold splits for numeric attributes, fractional handling of missing values, and post-pruning.
+- **FR-08** Logistic Regression from scratch with L1, L2, and Elastic Net regularization, trained by maximum likelihood as in lecture [16]. (Chosen over KNN, see `ARCHITECTURE.md` decision A-2.)
 - **FR-09** Naive Bayes from scratch, following lecture [5]: probabilities from counts with Laplace smoothing. A Gaussian likelihood for numeric features is cited.
 - **FR-10** FR-07 to FR-09 are also built with scikit-learn and compared with the from-scratch versions. The tree comparison uses `DecisionTreeClassifier(criterion='entropy', ccp_alpha=...)`.
 - **FR-11** Linear Regression from scratch for the regression task. Training uses batch or mini-batch gradient descent. It supports L2 and L1 regularization. Numeric features are standardized before training. The bias term is not regularized. The normal equation may be added as a comparator.
