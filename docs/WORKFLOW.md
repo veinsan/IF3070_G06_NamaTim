@@ -16,7 +16,7 @@
 2. Update `main` and create the task's branch from it yourself (name in the table below). Create it when you start, not earlier, so it is never behind `main`.
 3. Build the task and its test. Commit in small steps. If `main` moves while you work, merge or rebase `main` into your branch before the pull request.
 4. Open a pull request into `main`. One other member reviews it.
-5. After the merge, set the task to **Done** in `TODO.md` with what was verified, update the progress table, and delete the branch.
+5. After the merge, set the task to **Done** in `TODO.md` with what was verified, and update the progress table. Keep the branch: later fixes for the same task go on it after updating it from `main`.
 
 ## Branches
 
@@ -26,7 +26,7 @@ There is no `dev` branch. Feature branches start from the latest `main` and merg
 | --- | --- | --- |
 | `main` | Releasable state. Tagged for submission. | Receives pull requests from feature branches only, each with one approval. No direct commits. |
 
-No branch is created ahead of time. A branch exists only while its work is in progress: the owner creates it from the latest `main` on the day the first listed task starts, and deletes it after the pull request is merged. These documents only say when to create each branch and what to call it.
+No branch is created ahead of time. The owner creates each branch from the latest `main` on the day its first listed task starts, then keeps it after the merge, so the history of every feature stays visible. These documents only say when to create each branch and what to call it.
 
 | Branch | Owner | Create it when | Merge it when |
 | --- | --- | --- | --- |
@@ -35,7 +35,7 @@ No branch is created ahead of time. A branch exists only while its work is in pr
 | `feat/data-pipeline` | Riantama | D-01 starts | D-01 to D-05 are done |
 | `feat/svm` | Riantama | V-01 starts | V-01 and V-02 are done |
 | `feat/knn` | Riantama | KN-01 starts | KN-01 and KN-02 are done |
-| `feat/kaggle-classification` | Riantama | K-04 starts (K-01 to K-03 were merged in pull request #10, so the old branch is deleted) | K-04 is done |
+| `feat/kaggle-classification` | Riantama | Already exists (K-01 to K-03, merged in pull request #10). Update it from `main` before K-04 starts | K-04 is done |
 | `feat/notebook-integration` | Riantama | N-01 starts | N-01 is done |
 | `feat/dtl-c45` | Mishael | T-01 starts | T-01 to T-04 are done |
 | `feat/dtl-tree-viz` | Mishael | T-05 starts | T-05 is done |
@@ -87,7 +87,7 @@ A task is done when all of these hold.
 - `pytest` passes.
 - Nothing in `CONSTRAINT.md` is violated.
 - Internet sources are cited in code comments.
-- The pull request is merged into `main`, and the branch is deleted.
+- The pull request is merged into `main`.
 - `TODO.md` is updated.
 
 ## Kaggle Submissions
