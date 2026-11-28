@@ -26,30 +26,32 @@ There is no `dev` branch. Feature branches start from the latest `main` and merg
 | --- | --- | --- |
 | `main` | Releasable state. Tagged for submission. | Receives pull requests from feature branches only, each with one approval. No direct commits. |
 
-Each member creates their own branch when the task starts. The names below are the agreed ones, so pull requests are easy to match to tasks.
+No branch is created ahead of time. A branch exists only while its work is in progress: the owner creates it from the latest `main` on the day the first listed task starts, and deletes it after the pull request is merged. These documents only say when to create each branch and what to call it.
 
-| Branch | Owner | Tasks |
-| --- | --- | --- |
-| `chore/project-setup` | Riantama | S-01 |
-| `feat/validation` | Riantama | D-06 |
-| `feat/data-pipeline` | Riantama | D-01 to D-05 |
-| `feat/kaggle-classification` | Riantama | K-01, K-02, K-03, K-04 (exists, holds the Kaggle work so far) |
-| `feat/notebook-integration` | Riantama | N-01 |
-| `feat/svm` | Riantama | V-01, V-02 |
-| `feat/knn` | Riantama | KN-01, KN-02 |
-| `feat/dtl-c45` | Mishael | T-01 to T-04 |
-| `feat/dtl-tree-viz` | Mishael | T-05 |
-| `feat/logreg` | Irghi | L-01 to L-03 |
-| `feat/logreg-loss-video` | Irghi | L-04 |
-| `feat/logreg-optimizer` | Irghi | L-05 |
-| `feat/naive-bayes` | Levina | B-01, B-02 |
-| `feat/nb-graph` | Levina | B-03 |
-| `feat/nb-optimizer` | Levina | B-04 |
-| `feat/cost-sensitive` | Levina | C-01 |
-| `feat/linreg` | Tiara | G-01 to G-04 |
-| `feat/linreg-optimizer` | Tiara | G-05 |
-| `docs/readme` | Tiara | X-03, X-04 |
-| `docs/report` | Levina | R-06 (adds the report PDF) |
+| Branch | Owner | Create it when | Merge it when |
+| --- | --- | --- | --- |
+| `chore/project-setup` | Riantama | S-01 starts | S-01 is done |
+| `feat/validation` | Riantama | D-06 starts | D-06 is done |
+| `feat/data-pipeline` | Riantama | D-01 starts | D-01 to D-05 are done |
+| `feat/svm` | Riantama | V-01 starts | V-01 and V-02 are done |
+| `feat/knn` | Riantama | KN-01 starts | KN-01 and KN-02 are done |
+| `feat/kaggle-classification` | Riantama | K-04 starts (K-01 to K-03 were merged in pull request #10, so the old branch is deleted) | K-04 is done |
+| `feat/notebook-integration` | Riantama | N-01 starts | N-01 is done |
+| `feat/dtl-c45` | Mishael | T-01 starts | T-01 to T-04 are done |
+| `feat/dtl-tree-viz` | Mishael | T-05 starts | T-05 is done |
+| `feat/logreg` | Irghi | L-01 starts | L-01 to L-03 are done |
+| `feat/logreg-loss-video` | Irghi | L-04 starts | L-04 is done |
+| `feat/logreg-optimizer` | Irghi | L-05 starts | L-05 is done |
+| `feat/naive-bayes` | Levina | B-01 starts | B-01 and B-02 are done |
+| `feat/nb-graph` | Levina | B-03 starts | B-03 is done |
+| `feat/nb-optimizer` | Levina | B-04 starts | B-04 is done |
+| `feat/cost-sensitive` | Levina | C-01 starts | C-01 is done |
+| `feat/linreg` | Tiara | G-01 starts | G-01 to G-04 are done |
+| `feat/linreg-optimizer` | Tiara | G-05 starts | G-05 is done |
+| `docs/readme` | Tiara | X-03 starts | X-03 and X-04 are done |
+| `docs/report` | Levina | R-06 starts | R-06 adds the report PDF |
+
+Work that is not in the table, such as a document fix, gets its own branch named `<type>/<short-topic>` with a type from the Commits section, for example `docs/spec-numbering`. Create it when that work starts, the same as above.
 
 Bonus work has its own branch so an unfinished bonus never blocks the core algorithm from merging. Report sections (R-01 to R-05, R-07) are written in the shared report draft, not in Git.
 
