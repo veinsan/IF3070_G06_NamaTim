@@ -18,7 +18,7 @@ Both competitions were written by the course assistants. They replace the datase
 | Metric | ROC AUC (higher is better) | RMSE (lower is better) |
 | Baseline | 0.5 is a random guess | 6.9676, the mean-prediction RMSE |
 | Weight in the leaderboard bonus | 70% | 30% |
-| Model used (planned) | One from-scratch classifier (K-01) | From-scratch Linear Regression (K-02, Q-03) |
+| Model used (planned) | One from-scratch classifier from the list in `CONSTRAINT.md` section 1 (K-01, K-04) | One from-scratch regressor from the same list. The current submissions use Linear Regression (K-02, Q-03) |
 
 The pages stress unseen data. The classification page says predictions must stay useful when URL patterns differ from the training examples. The regression page says predictions must hold for players from other positions and league levels. Treat local validation that looks too good as a warning sign, and check for distribution shift between train and test during D-01.
 

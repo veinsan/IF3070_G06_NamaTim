@@ -18,7 +18,10 @@ These apply to both Kaggle competitions and to every model that produces a submi
 
 What is required instead:
 
-- Each submission comes from **one** model, trained once, from this list for classification: from-scratch Decision Tree, Logistic Regression, or Naive Bayes. (KNN is allowed by the spec but is not built in this project.) The regression model is from-scratch Linear Regression, pending Q-03.
+- Each submission comes from **one** model, trained once and implemented from scratch. Any algorithm that the spec or its reference list explains may be used, not only the four named in the spec's bonus paragraph. An assistant confirmed this for SVM on 2026-11-28, and the team applies it to every reference (Q-10):
+  - Classification: decision trees (ID3, C4.5, CART [22] to [24], CHAID and conditional inference trees [24]), Logistic Regression [15], [16], Naive Bayes and Bayesian networks [5], KNN [4], [21], and SVM [17] to [20].
+  - Regression: Linear Regression (spec), KNN regression [21], regression trees [23], [24], and support vector regression [25].
+  - Still forbidden although a reference names them: Random Forest, Gradient Boosting, and XGBoost [23], [24], because they are ensembles and the spec says no ensemble. Deep learning and neural networks are only listed in passing in [2] and never explained, so they do not count.
 - Cross-validation is used to choose settings. The final model is then retrained once on the training data.
 - The Kaggle team name follows the competition format `[GXX]-[Nama Kelompok]` with our group name (`KAGGLE.md` section 4, Q-09).
 - No external data and no hand-labeling of test rows. This includes the original public datasets behind both competitions.
@@ -29,7 +32,7 @@ What is required instead:
 
 - **From scratch means from scratch.** Classes in `src/models/` use math libraries only (NumPy and similar). No scikit-learn, no SciPy optimizers, and no other machine learning library inside them.
 - **scikit-learn is the comparator.** It is used for the counterpart models required by the spec. Its use anywhere else waits for the answer to Q-04.
-- **Build what the spec asks.** Do not replace a required algorithm with a different one, and do not skip a required part:
+- **Build what the spec asks, including its references.** The algorithms in the spec's reference list are in scope, not only the ones named in the description (Q-10). So SVM and KNN are built next to Logistic Regression. Do not replace a required algorithm with a different one, and do not skip a required part:
   - Decision tree: C4.5, handling numeric features, categorical features, and null values. The lecture version [8] to [13]:
     - Split choice by gain ratio, Gain / SplitInformation [13]. When SplitInformation is near zero, gain ratio is applied only to attributes with at least average gain [13].
     - Numeric attributes get a binary split at a threshold between sorted neighbouring values, chosen by information gain alongside the other attributes [11].
@@ -38,9 +41,12 @@ What is required instead:
     - An empty branch becomes a leaf with the parent's majority class [8], [22].
   - Logistic Regression: L1, L2, and Elastic Net, with the bias not penalized. The lecture version [15], [16] fits the weights by maximum likelihood with stochastic gradient ascent, visiting rows in a shuffled order with a fixed seed, and predicts class 1 when p >= 0.5. The penalty terms and any other optimizer are not in the lectures, so their sources are cited.
   - Naive Bayes: the lecture version [5] estimates P(class) and P(feature | class) from counts and adds Laplace smoothing (+1 per count) so no probability is zero. A Gaussian likelihood for numeric features is not in the slides, so its source is cited.
+  - SVM: soft-margin classifier as in lectures [17] to [19]: maximize the margin 2/||w||, slack variables with penalty `C`, and the dual form with a kernel (linear, polynomial, RBF). Classification is binary, so no multiclass scheme [20] is needed. The lecture solves the dual with quadratic programming, which NumPy does not provide, so the solver (for example SMO, Platt 1998) is written from scratch and cited. Inputs are standardized, since SVM is sensitive to feature scale [25]. `predict_proba` maps the decision value to a probability with a cited method such as Platt scaling, fitted on training data only.
+  - KNN: as in lecture [4] and [21]: Euclidean, Manhattan, or Minkowski distance on scaled numeric features, 0/1 distance on symbolic features, and majority or distance-weighted voting [21]. `k` and the distance are chosen on validation data, never on test data [4]. `predict_proba` is the (weighted) vote share. Ties break the same way on every run.
   - Linear Regression: batch or mini-batch gradient descent, L2 and L1, standardized numeric features, bias not regularized. The normal equation is only a comparator.
   - scikit-learn tree comparison: `DecisionTreeClassifier(criterion='entropy', ccp_alpha=...)`. This is a CART-style tree with binary splits and cost-complexity pruning [23], not C4.5, so the report explains the differences instead of expecting identical trees.
   - Regression comparison: `LinearRegression`, `Ridge`, and `Lasso`, with at least MAE, RMSE, and R².
+  - SVM and KNN comparison: scikit-learn `SVC` with the same kernel and `C`, and `KNeighborsClassifier` with the same `k`, distance, and weighting.
   - Every model can be saved and loaded.
 - **Follow the lectures first.** A method taken or adapted from the internet is cited in a code comment and in the report references. An optimization bonus without a reference earns nothing.
 
@@ -72,7 +78,6 @@ Until the assistants answer, take the strict reading.
 | Question | Strict reading used for now |
 | --- | --- |
 | Q-02 What counts as "not taught in class" for the optimization bonus | Anything the lectures show earns no bonus: best guess, one-factor-at-a-time, and grid search for hyperparameters [2]; forward selection, backward elimination, and randomized hill climbing for features [3]; the course's local search algorithms [1]. Training and pruning shown in the lectures also earn nothing: stochastic gradient ascent [16], batch and mini-batch gradient descent (named in the spec), the pruning methods in [10], and the attribute-cost measures in [14]. Plain gradient descent is the baseline. |
-| Q-03 Regression models for the Kaggle bonus | From-scratch Linear Regression only |
+| Q-03 Regression models for the Kaggle bonus | Any from-scratch regression algorithm in the section 1 list (team reading, 2026-11-28, extended from the SVM answer in Q-10). Confirm on Teams before a final submission relies on a model other than Linear Regression. |
 | Q-04 Libraries outside the from-scratch classes | pandas, NumPy, and matplotlib only. Ask before adding anything else. The `KNNImputer` example in lecture [3] does not change this. |
-| Q-08 KNN alongside Logistic Regression | Not built |
 | Q-09 Brackets in the Kaggle team name | Use the format literally: `[G06]-[NamaTim]` |

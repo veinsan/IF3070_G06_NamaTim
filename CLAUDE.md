@@ -60,6 +60,8 @@ Most of this does not exist yet. `docs/ARCHITECTURE.md` describes the plan.
 - [ ] Decision tree (C4.5) from scratch
 - [ ] Logistic Regression from scratch with L1, L2, Elastic Net
 - [ ] Naive Bayes from scratch
+- [ ] SVM from scratch with kernels and a cited solver
+- [ ] KNN from scratch
 - [ ] Linear Regression from scratch with L2, L1
 - [ ] scikit-learn comparisons
 - [ ] Save and load for every model
