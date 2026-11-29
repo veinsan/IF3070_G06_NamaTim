@@ -1,6 +1,6 @@
 # KAGGLE — Competition Context
 
-> **Last updated** 2026-11-16 · **Owner** Riantama · Copied from the two competition pages (opened 2026-11-16) and checked against the downloaded files. If a competition page changes, update this file.
+> **Last updated** 2026-11-28 · **Owner** Riantama · Copied from the two competition pages (opened 2026-11-16) and checked against the downloaded files. If a competition page changes, update this file.
 
 Both competitions were written by the course assistants. They replace the dataset described in the spec's "Deskripsi Dataset" section (lodging cancellations), which answers Q-01.
 
@@ -203,3 +203,19 @@ These feed D-01 to D-05, K-01, K-02, and C-01. They are starting points, not dec
 | Imbalance | Classes are balanced. Document it and skip resampling. | Not applicable. |
 | Output | Probabilities from `predict_proba`. | Rating numbers. Clipping to 47–91 is safe. |
 | Cost-sensitive bonus (C-01) | Positive class is phishing (1). A False Negative, a phishing site that gets through, costs twice a False Positive (spec v1.2). | Not applicable. |
+
+## 8. Findings from Round 5 (2026-11-28)
+
+Scripts `src/kaggle/eda5_*.py`, outputs in `output/eda/r5_*`. Test features were only described, nothing was fitted on them.
+
+| Topic | Classification | Regression |
+| --- | --- | --- |
+| Noise | Ratio and average columns are fractional by nature; no new sentinel. 16 columns have test values outside the training range (for example `kata_terpanjang_mentah` up to 843 in test, 509 in train). | `potensi` is below the target in 10% of rows (impossible in the source game data), and money values are almost never round numbers: both carry added noise. `level_liga` jitter is at most 0.08. |
+| Near-duplicates | None that leak: validation-to-train and test-to-train nearest-neighbour distances match. | Same. The closest pairs still differ by about one rating point. |
+| Local structure | OOF residuals of the round 4 model correlate with the residuals of the nearest rows (0.31 in the closest quartile). A local kernel term can use this. | None (-0.01). |
+| Target structure | | The target is an integer: residuals depend on the fractional part of the prediction. Predicting the mean of the rounded latent rating lowers CV RMSE by about 0.011. The rating is at most `potensi + 1` (99.9%) and within `potensi ± 1` from age 29 (96 to 100%); restricting the rounded value to that range lowers it by another 0.0076. |
+| Model used (round 5) | One SVM (SMO) with one combined kernel: linear on the round 4 feature map + RBF on the raw space with NCA feature weights + RBF on the feature map + NCA-weighted Laplacian (rounds 5b to 5e). | Linear Regression (GD + L1) with the rounded-mean prediction. |
+
+Round 5 CV (repeated 5-fold x3): classification submission 1 AUC 0.99285 after rounds 5b to 5e added an RBF block on the LR map and an NCA-Laplacian block (uploaded two-block version 0.99259; round 4: 0.99056), submission 2 0.99166; regression submission 1 RMSE 0.35770 after round 5b cut the integer support with `potensi` (uploaded version 0.36527; round 4: 0.37678), submission 2 0.36062. Public leaderboard (30% of test, recorded only, never used for choices): classification final submission 1 0.99139 (two-block version 0.99050, submission 2 0.98982; best earlier 0.98805), regression final submission 1 0.35256 (version without the support 0.35738, submission 2 0.35946; best earlier 0.39733); the order of the two files matches CV in both. Details in `output/experiments/*_log.md`, section Round 5.
+
+**Kaggle notebooks (2026-11-28).** Both notebooks are pushed as private kernels (`riantamaputra/if3070-g06-namatim-phishing-classification`, `riantamaputra/if3070-g06-namatim-football-rating-regression`, metadata in `src/experiments/kaggle_kernels/`). The Kaggle API accepts the push but silently drops `competition_sources` for both IF3070 competitions (the stored metadata shows `[]`, and `kaggle kernels list --competition <slug>` answers "Not found", while other kernels of the same account keep their competition sources). A Kaggle run therefore sees an empty `/kaggle/input` and stops at the Settings cell. The cause is on the host side: the competition pages have no Code tab (Overview, Data, Discussion, Leaderboard, Rules only, and `/code` answers "We can't find that page", checked 2026-11-29), so notebooks are disabled for both competitions and no notebook, through the API or the editor, can attach their data. Decision (user, 2026-11-29): no data upload; the notebooks are run locally on a fresh kernel instead (both write files byte-identical to `python -m src.kaggle.submit`), and the Kaggle kernels stay pushed without data. If a Kaggle run is ever needed, upload the three CSV files as a private dataset and attach it (or ask the course assistants to enable notebooks); the Settings cell finds `train.csv` in any input folder and prefers the one named after the competition slug.
