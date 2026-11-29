@@ -200,15 +200,19 @@ class LinearRegressionGD(_GDLinearBase):
     """Linear regression, loss = mean squared error / 2, penalty None, l2, or l1. Expects standardized X.
 
     solver="normal" solves the (ridge) normal equation instead, as a comparator only.
+    round_sigma: the target is an integer (a rounded latent rating). With round_sigma = s, predict() returns the mean
+    of round(f) for a latent f ~ N(Xw + b, s^2), which minimizes the expected squared error when y = round(f) (the
+    rounded / grouped-data model: D. F. Heitjan, "Inference from grouped continuous data: a review", Statistical
+    Science 4(2), 1989). s is a hyperparameter chosen by cross-validation; None returns Xw + b.
     """
 
     _curv = 1.0
 
     def __init__(self, penalty=None, alpha=0.0, lr="auto", n_iter=5000, tol=1e-7, batch_size=None,
-                 optimizer="nesterov", solver="gd", random_state=42):
+                 optimizer="nesterov", solver="gd", random_state=42, round_sigma=None):
         super().__init__(penalty=penalty, alpha=alpha, lr=lr, n_iter=n_iter, tol=tol, batch_size=batch_size,
                          optimizer=optimizer, random_state=random_state)
-        self.solver = solver
+        self.solver, self.round_sigma = solver, round_sigma
 
     def _init_bias(self, y):
         return float(y.mean())
@@ -235,8 +239,32 @@ class LinearRegressionGD(_GDLinearBase):
         self.intercept_, self.coef_, self.history_, self.n_iter_ = float(theta[0]), theta[1:], [], 0
         return self
 
-    def predict(self, X):
-        return np.asarray(X, float) @ self.coef_ + self.intercept_
+    def predict(self, X, round_sigma=None, support=None):
+        """round_sigma overrides the fitted setting for this call; it may be one value per row. support: None or
+        (lo, hi, eps), per-row bounds of the integer target (see rounded_mean)."""
+        f = np.asarray(X, float) @ self.coef_ + self.intercept_
+        s = getattr(self, "round_sigma", None) if round_sigma is None else round_sigma
+        return f if s is None else rounded_mean(f, s, support=support)
+
+
+_erf = np.vectorize(math.erf)
+
+
+def rounded_mean(f, sigma, width=6, support=None):
+    """E[round(F)] for F ~ N(f, sigma^2): sum over integers k near f of k * P(k - 1/2 <= F < k + 1/2).
+    sigma is one value or one value per row. support = (lo, hi, eps): integers outside [lo, hi] (per row) keep only
+    eps of their probability before renormalizing, a known range of the integer target (truncated rounding)."""
+    f = np.asarray(f, float)
+    s = np.broadcast_to(np.asarray(sigma, float), f.shape)[:, None]
+    width = max(width, int(np.ceil(6 * s.max())) + 1)  # cover +-6 sigma of the latent value
+    k = np.floor(f)[:, None] + np.arange(-width + 1, width + 1)[None, :]
+    cdf = lambda t: 0.5 * (1.0 + _erf(t / (s * math.sqrt(2.0))))
+    w = cdf(k + 0.5 - f[:, None]) - cdf(k - 0.5 - f[:, None])
+    if support is not None:
+        lo, hi, eps = support
+        inside = (k >= np.asarray(lo, float)[:, None]) & (k <= np.asarray(hi, float)[:, None])
+        w = np.where(inside, w, eps * w)
+    return (w * k).sum(1) / w.sum(1)
 
 
 class NaiveBayes(SaveLoadMixin):

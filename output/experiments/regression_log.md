@@ -478,3 +478,94 @@ Converged runs (`r4_final`, n_iter 60000, tol 1e-9) give the same CV as the tol 
 | `regression_2.csv` | same features, GD + L2 1e-5 | 0.37927 | 0.0059 | -0.0271 | -0.00985 ± 0.00116 vs sub 2 | penalty hedge, keeps every weight. 0.00248 ± 0.00073 behind submission 1 |
 
 Both CSVs change and need to be uploaded again. RMSE_norm ≈ 1 - 0.377 / 6.9676 ≈ 0.946. By CV the third final pick is round 3 submission 1 (0.38811), already uploaded.
+
+## Round 5 (K-04)
+
+Same 15 folds as rounds 1 to 4. A change is real only when the paired difference exceeds 2 SE. Reference: `r4_k4_l1_2e-4` (0.37678, round 4 submission 1). Runs are grouped as `r5_*`. New code: `src/kaggle/svm.py` (SVR), `src/kaggle/knn.py` (KNN regression, CART regression tree), `LinearRegressionGD(round_sigma=...)` and `rounded_mean` in `src/kaggle/models.py`, analyses `src/kaggle/eda5_*.py` (output in `output/eda/r5_*`).
+
+### R5 EDA
+
+- **Reproduction:** `eda5_oof.py` re-runs `r4_k4_l1_2e-4` and gets 0.37678 exactly (`output/eda/oof_r4_reg.npz`).
+- **Noise** (`r5_noise.txt`): only `level_liga` (jittered within 0.08 of 1 to 4) and `klausul_pelepasan` are non-integer. `potensi` is below the target in 1,308 rows (10%), although potential never falls below the current rating in the source game data: `potensi` carries added noise. Market value and wage are almost never multiples of 1,000 (0.7% and 1.3%), so the money columns carry multiplicative noise too; the release clause / market value ratio spreads from 1.33 to 2.39 (5% to 95%). Six attributes have test values one point outside the training range (for example `umpan_pendek` 93 vs 91), harmless for a linear model.
+- **Near-duplicates and shift** (`r5_neighbors.txt`): validation-to-train-fold and test-to-80%-train nearest-neighbour distances match (median 2.781 vs 2.764). The closest pairs still differ by 1.05 rating points on average, so there are no near-copies to exploit. Distance-weighted KNN on the standardized numeric columns: RMSE 2.36 (k=1), 1.63 (5), 1.57 (15), 1.71 (50).
+- **Error analysis of `r4_k4_l1_2e-4`** (`r5_errors.txt`): goalkeepers (RMSE 0.425, 14% of the squared error), missing position (0.492), money missing (0.422, 27%), targets of 80 and above (0.482). Unlike classification there is **no local structure** in the residuals (correlation with the mean residual of the nearest rows -0.01 at every k and distance), so an RBF kernel term has nothing to add. There is **rounding structure** instead: the target is an integer, and the mean residual depends on the fractional part of the prediction, from -0.12 at fractions 0.2 to 0.3 to +0.14 at 0.6 to 0.7. The prediction should be pulled towards the nearest integer, but only partly: hard rounding is worse (0.4224 vs 0.3751 OOF).
+
+- **Pairwise interactions left** (`eda5_interactions.py`): the 4 x 4 quartile grids of every pair explain residual variance at the chance level (median 0.97x, 99th percentile 2.69x, strongest 3.4x). Together with the absent local structure, the latent part of the model is at its plateau; the rounding is the structure left.
+
+### R5 cycle 1: rounded-mean prediction
+
+If the rating is a rounded latent value, y = round(f) with f ~ N(Xw + b, sigma^2), the prediction with the smallest expected squared error is E[round(f)] = sum_k k P(k - 1/2 <= f < k + 1/2) (rounded / grouped data model, Heitjan, Statistical Science 1989). This is a fixed function of the linear prediction with one hyperparameter sigma; nothing else is learned, so applying it to the out-of-fold predictions gives exactly the CV of the model with this prediction rule (confirmed by the full runs below). sigma -> 0 is hard rounding, sigma -> infinity the plain prediction.
+
+| Run | CV | paired vs `r4_k4_l1_2e-4` | gap | Decision |
+| --- | --- | --- | --- | --- |
+| sigma 0.15 / 0.2 / 0.25 / 0.3 / 0.4 (OOF) | 0.36946 / 0.36578 / 0.36656 / 0.36948 / 0.37460 | -0.0073 / -0.0110 / -0.0102 / -0.0073 / -0.0022 | | optimum near 0.2, every fold better |
+| **sigma 0.22, L1 2e-4** (`r5_link_s0.22`, full run) | **0.36568** | **-0.01111 ± 0.00077** (15 of 15 folds better) | -0.0264 | real. sigma 0.2 full run 0.36578 |
+| offset of the rounding grid ±0.02 / ±0.04 (OOF) | 0.3663 / 0.3684 | worse | | the grid is centred |
+| logistic latent noise s 0.12 / Laplace b 0.18 (OOF) | 0.36572 / 0.36591 | +0.00004 / +0.00023 vs sigma 0.22 | | Gaussian is as good as logistic, better than Laplace |
+| sigma grows with the distance of the prediction from 66 | 0.36554 | -0.00014 ± 0.00008 vs sigma 0.22 | | small |
+| **own sigma for goalkeepers and rows without a position** (0.21 / 0.26, OOF grid 0.20 to 0.22 x 0.24 to 0.28) | **0.36527** | **-0.00041 ± 0.00014** vs sigma 0.22 (14 of 15 folds better) | | real: the two segments with the least precise latent prediction get a wider latent distribution. Own sigma for every row with a NaN (0.2 / 0.25) is noise (-0.0000) |
+
+Penalty with the rounded-mean prediction (sigma 0.22, paired vs `r5_link_s0.22`): L1 1e-4 0.36645 (+0.00077 ± 0.00041, worse), L1 3e-4 0.36579 (+0.00011 ± 0.00034, noise), L2 1e-5 0.36920 (+0.00353 ± 0.00087, the L2 hedge).
+
+### R5 cycle 2: other reference regressors
+
+- **epsilon-SVR** (SMO, LIBSVM's 2l-variable form): on fold 0, a linear-kernel SVR on the round 4 feature map (C 0.1, epsilon 0.3) gives RMSE 0.404 against 0.379 for Linear Regression, after 1.26 million SMO iterations (374 s). The epsilon-insensitive loss is an absolute loss, less efficient than squared loss when the errors are Gaussian-like (kurtosis 0.54), and the residuals have no local structure for an RBF block to use. Not pursued further.
+- **KNN regression** [21] (distance-weighted, on the 45 standardized numeric columns of the round 4 matrix): k = 10 RMSE 1.43339, k = 20 1.44493; with |correlation| feature weights learned on the training fold 1.20005 and 1.21396. Learned weights help a lot, but a local average cannot reproduce a weighted sum of 30 attributes.
+- **CART regression tree** [23], [24] (variance reduction, same columns): depth 10 / leaf 10 RMSE 1.03856, depth 14 / leaf 5 1.06639. A tree approximates the linear rating formula with steps, so it stays about 0.67 RMSE behind.
+
+Linear Regression with the rounded-mean prediction stays the regression model. SVR, KNN regression, and the tree are reported for the K-04 comparison.
+
+### R5 final runs (exact submission pipeline, n_iter 60000, tol 1e-9; `python -m src.kaggle.exp5 final regression_1 regression_2`)
+
+| Run | CV | std | gap | paired | Decision |
+| --- | --- | --- | --- | --- | --- |
+| `r5_final_regression_1`: round 4 features, GD + L1 2e-4, rounded mean sigma 0.21 / 0.26 (goalkeepers and missing position) | **0.36527** | 0.0067 | -0.0265 | -0.01152 ± 0.00076 vs `r4_k4_l1_2e-4` (15 of 15 folds better); -0.00041 ± 0.00014 vs `r5_link_s0.22` | submission 1 |
+| `r5_final_regression_2`: same with GD + L2 1e-5 | 0.36880 | 0.0064 | -0.0332 | -0.01047 ± 0.00075 vs round 4 submission 2 (`r4_final_reg_2`); +0.00353 ± 0.00088 vs submission 1 | submission 2, the penalty hedge |
+
+The OOF estimate of the segment-sigma link (0.36527) is reproduced exactly by the full run, as expected for a fixed prediction rule.
+
+### R5 plateau check (paired vs `r5_final_regression_1`)
+
+| Run | CV | paired |
+| --- | --- | --- |
+| L2 1e-5 (`r5_final_regression_2`) | 0.36880 | +0.00353 ± 0.00088 |
+| L1 3e-4 | 0.36538 | +0.00012 ± 0.00034 |
+| L1 1.5e-4 | 0.36552 | +0.00025 ± 0.00019 |
+| 6 score-test varying-coefficient pairs | 0.36543 | +0.00016 ± 0.00013 |
+| own intercept for rows missing both money columns | 0.36500 | -0.00027 ± 0.00044 (10 of 15 folds better, below 2 SE, as in round 4) |
+| thermometer 20 bins | 0.36538 | +0.00011 ± 0.00051 |
+| KNN regression k 10 / 20, plain and correlation-weighted (4 runs) | 1.200 to 1.445 | +0.83 to +1.08 |
+| CART regression tree depth 10 / 14 (2 runs) | 1.039 / 1.066 | +0.67 / +0.70 |
+
+Twelve runs in a row after the best give no paired gain above 2 SE, and every direction of the round 5 brief was tried: the deep EDA (noise, near-duplicates, shift, local and pairwise structure in the residuals), SVR, KNN regression with learned weights, a regression tree, and the integer structure of the target, which gave the gain of the round. Regression is at its plateau.
+
+## Round 5 final choice (regression)
+
+| Submission | Configuration | CV RMSE | vs round 4 (paired) |
+| --- | --- | --- | --- |
+| `regression_1.csv` | round 4 submission 1 features and GD + L1 2e-4, prediction E[round(f)], f ~ N(Xw + b, sigma^2), sigma 0.21 (0.26 for goalkeepers and rows without a position) | **0.36527** | -0.01152 ± 0.00076 vs submission 1 |
+| `regression_2.csv` | same with GD + L2 1e-5 | 0.36880 | -0.01047 ± 0.00075 vs submission 2 |
+
+RMSE_norm ≈ 1 - 0.3653 / 6.9676 ≈ 0.948. By CV the third final pick is round 4 submission 1 (0.37678), already uploaded.
+
+Public leaderboard after upload (30% of test, about 1,657 rows; recorded 2026-11-28): submission 1 **0.35738**, submission 2 0.35946. The order matches CV (-0.00208 public, -0.00353 CV). Against the best earlier public score (round 3 submission 1, 0.39733) the gain is 0.040, larger than the 0.023 expected from CV (0.38811 → 0.36527); the public split is a small sample and in rounds 3 and 4 it sat above CV, now below. The choice stays CV-based: both round 5 files plus round 4 submission 1.
+
+### R5b (after the upload): own rounding sigma per position group (OOF, 2026-11-28)
+
+The two-segment sigma is generalized to one sigma per position group (9 groups + missing). To avoid choosing and scoring on the same predictions, sigma is chosen on the OOF of one seed and scored on the other two (10 folds): chosen on seed 0 → -0.00025 ± 0.00018 (7 of 10 folds better), on seed 1 → -0.00023 ± 0.00022, on seed 2 → -0.00023 ± 0.00014, all paired vs the submitted two-segment rule. The chosen values are stable (goalkeepers 0.27, missing position 0.29, defensive midfielders and wingers 0.25, the rest 0.19 to 0.21). The effect is real but tiny (about 0.00001 in the combined bonus score) for 10 extra hyperparameters, so it is recorded and not adopted on its own; it would go in only together with another change that forces new regression files.
+
+### R5b cycle 2: the integer support restricted by `potensi` (from the visual EDA)
+
+`eda5_visual.py` (`r5v_reg_potential_money.png`, hexbin of `potensi - target` by age with 10/50/90% lines) shows a hard structure: the rating is at most `potensi + 1` in 99.915% of the training rows (11 exceptions), and from age 29 it is within one point of `potensi` (age 29: 95.9%, 30: 98.1%, 31 to 38: 99.2 to 100%). `potensi` carries a ±1 jitter, but the true potential of a player at the end of his growth equals his rating. The rounded-mean prediction therefore keeps only the integers inside that range at full probability; integers outside keep a share eps (so the rare exceptions do not get a hard zero). Nothing is learned from the data (the bounds come from the row's own `potensi` and `usia`), and the age threshold and eps are chosen by CV. On the OOF latent predictions (exact CV for a fixed prediction rule), paired vs `r5_final_regression_1` (two-segment sigma, 0.36527):
+
+| Variant | CV | paired |
+| --- | --- | --- |
+| upper bound only (<= potensi + 1, eps 0.01) | 0.36078 | -0.00449 ± 0.00060 (15/15 folds) |
+| + within potensi ± 1 from age 29, eps 0.03 | 0.35773 | -0.00754 ± 0.00075 |
+| same, with the gap distribution inside the range as a prior (fold-internal) | 0.35826 | worse than the plain support |
+| grid age 28 / 29 / 30 x eps 0.03 / 0.06 / 0.1 x sigma (0.21 to 0.30) | best age 29, eps 0.06, sigma 0.21 / 0.26 | flat optimum |
+| **chosen: age 29, eps 0.06, sigma 0.21 / 0.26** (exact pipeline `r5_final_regression_1`, logged again under the same name) | **0.35770** | **-0.00757 ± 0.00072 (15 of 15 folds); -0.01908 vs round 4 submission 1** |
+
+Plateau check after it (paired vs the new `r5_final_regression_1`): sigma 0.20 / 0.26 +0.00006, sigma 0.22 / 0.28 +0.00004, sigma 0.21 / 0.30 -0.00003 ± 0.00012, eps 0.045 -0.00001, lower bound potensi - 2 for ages 27 and 28 +0.00227, potensi - 3 for ages 26 to 28 +0.00417, gap prior inside the range +0.00035, separate eps 0.02 above / 0.06 below -0.00006 ± 0.00008, eps 0.1 above +0.00015, and the L2 hedge (below): ten runs without a gain above 2 SE. Regression is at its plateau. The Q-Q plot of the residuals (`r5v_reg_residuals.png`) is S-shaped with plateaus at ±1: the remaining error is mostly a choice between neighbouring integers.
+
+Public leaderboard of `regression_1.csv` with the `potensi` support (uploaded 2026-11-29): **0.35256**, -0.00482 vs the file without the support (0.35738); CV expected -0.00757. Recorded only.
