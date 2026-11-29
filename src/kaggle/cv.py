@@ -24,14 +24,20 @@ def score(task, y, pred):
 def _one_fold(task, df, y, tr, va, fit_predict):
     """fit_predict(train_df, y_train, [dfs to predict]) -> list of predictions."""
     p_tr, p_va = fit_predict(df.iloc[tr], y[tr], [df.iloc[tr], df.iloc[va]])
-    return score(task, y[tr], p_tr), score(task, y[va], p_va)
+    return score(task, y[tr], p_tr), score(task, y[va], p_va), p_va
 
 
-def repeated_cv(task, df, y, fit_predict, n_splits=5, seeds=SEEDS, n_jobs=-1):
+def make_splits(task, df, y, n_splits=5, seeds=SEEDS):
+    """The 15 (train, val) index pairs shared by every run: stratified for classification, plain K-fold for regression."""
     splits = []
     for s in seeds:
         kf = StratifiedKFold(n_splits, shuffle=True, random_state=s) if task == "cls" else KFold(n_splits, shuffle=True, random_state=s)
         splits += list(kf.split(df, y))
+    return splits
+
+
+def repeated_cv(task, df, y, fit_predict, n_splits=5, seeds=SEEDS, n_jobs=-1, return_oof=False):
+    splits = make_splits(task, df, y, n_splits, seeds)
     t0 = time.time()
     # one BLAS thread per worker: 15 folds run in parallel instead of oversubscribing the cores
     with parallel_config(backend="loky", inner_max_num_threads=1):
@@ -39,8 +45,15 @@ def repeated_cv(task, df, y, fit_predict, n_splits=5, seeds=SEEDS, n_jobs=-1):
     tr_s, va_s = np.array([r[0] for r in res]), np.array([r[1] for r in res])
     # per-repeat mean, so std of repeat means is also visible
     rep = va_s.reshape(len(seeds), n_splits).mean(1)
-    return dict(cv=float(va_s.mean()), std=float(va_s.std()), rep_std=float(rep.std()), train=float(tr_s.mean()),
-                gap=float(tr_s.mean() - va_s.mean()), folds=va_s.round(5).tolist(), secs=round(time.time() - t0, 1))
+    out = dict(cv=float(va_s.mean()), std=float(va_s.std()), rep_std=float(rep.std()), train=float(tr_s.mean()),
+               gap=float(tr_s.mean() - va_s.mean()), folds=va_s.round(5).tolist(), secs=round(time.time() - t0, 1))
+    if return_oof:
+        # one out-of-fold prediction vector per seed (rows x seeds), for error analysis
+        oof = np.full((len(y), len(seeds)), np.nan)
+        for i, ((_, va), r) in enumerate(zip(splits, res)):
+            oof[va, i // n_splits] = r[2]
+        out["oof"] = oof
+    return out
 
 
 def log_result(task, name, hypothesis, cfg, res, decision="", path=None):

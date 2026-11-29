@@ -1,0 +1,18 @@
+[cls] 1225 pairs screened; interaction share of residual variance (multiple of the chance level 9/n): median 0.92x, 99th percentile 2.55x
+[cls]   panjang_url x rata_kata_path: 0.0048 (4.3x chance)
+[cls]   usia_domain x rata_kata_host: 0.0042 (3.8x chance)
+[cls]   pengulangan_karakter x kata_terpendek_host: 0.0041 (3.6x chance)
+[cls]   usia_domain x rata_kata_mentah: 0.0038 (3.3x chance)
+[cls]   panjang_url x kata_terpendek_path: 0.0035 (3.1x chance)
+[cls]   panjang_url x kata_terpendek_mentah: 0.0033 (3.0x chance)
+[cls]   kata_terpanjang_host x usia_domain: 0.0033 (3.0x chance)
+[cls]   panjang_url x kata_terpanjang_path: 0.0033 (3.0x chance)
+[reg] 990 pairs screened; interaction share of residual variance (multiple of the chance level 9/n): median 0.97x, 99th percentile 2.69x
+[reg]   berat_kg x umpan_silang: 0.0024 (3.4x chance)
+[reg]   nilai_pasar x usia: 0.0022 (3.2x chance)
+[reg]   nilai_pasar x penalti: 0.0022 (3.1x chance)
+[reg]   tinggi_cm x keseimbangan: 0.0021 (3.0x chance)
+[reg]   potensi x nilai_pasar: 0.0021 (3.0x chance)
+[reg]   kekuatan x kiper_menyelam: 0.0020 (2.9x chance)
+[reg]   tinggi_cm x umpan_pendek: 0.0019 (2.8x chance)
+[reg]   akselerasi x kekuatan: 0.0019 (2.8x chance)

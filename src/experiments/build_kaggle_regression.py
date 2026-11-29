@@ -1,7 +1,9 @@
 """Builder for kaggle_regression.ipynb. Run: python src/experiments/build_kaggle_regression.py"""
 from pathlib import Path
 
-from nbtools import HR, TEAM, TOC, code, md, section, write_notebook
+from nbtools import HR, TEAM, TOC, code, library_cells, log_cell, md, section, settings_code, write_notebook
+
+RESULTS = Path(__file__).resolve().parents[2] / "output" / "experiments" / "regression_results.jsonl"
 
 OUT = Path(__file__).parent / "kaggle_regression.ipynb"
 cells = []
@@ -69,7 +71,12 @@ cells.append(md(
     "gives the key columns a free shape, and a few products capture how age, potential, and money relate to the "
     "rating. A zero market value or wage marks a player without a club and is treated as missing. Finally the age "
     "slope may change with the level of potential, reactions, and money, and the weight of a few attributes may "
-    "change with age (varying-coefficient terms: thermometer bits of one column times another column).\n\n"
+    "change with age (varying-coefficient terms: thermometer bits of one column times another column). Round 5 adds "
+    "the last step: the target is an integer, a rounded latent rating, so the prediction is the mean of the rounded "
+    "value, $E[\\mathrm{round}(f)]$ with $f \\sim N(x^\\top w + b, \\sigma^2)$, which pulls a prediction partly towards "
+    "the nearest integer. The training data also fix the range of that integer: the rating is never more than one "
+    "point above `potensi` (99.9% of rows), and from age 29 it is within one point of `potensi` (96 to 100% per "
+    "age), so integers outside that range keep only 6% of their probability.\n\n"
     "```\n"
     "raw features (48)\n"
     "    |\n"
@@ -82,7 +89,10 @@ cells.append(md(
     "    |              varying coefficients: 8 fixed (a, b) pairs + 4 chosen by a score test, bits of a x b\n"
     "    +-- standardize every column with training statistics (thermometer block x 0.5: twice the L1)\n"
     "         |\n"
-    "    Linear Regression (batch gradient descent with Nesterov momentum, L1 proximal step) -> clip to [47, 91]\n"
+    "    Linear Regression (batch gradient descent with Nesterov momentum, L1 proximal step) -> latent rating f\n"
+    "         |\n"
+    "    rounded mean E[round(f)], sigma 0.21 (0.26 for goalkeepers and rows without a position),\n"
+    "    integers restricted to <= potensi + 1 (and >= potensi - 1 from age 29)          -> clip to [47, 91]\n"
     "```\n\n"
     "Decisions come from repeated 5-fold cross-validation (3 repeats, seeds 0 to 2) with every preprocessing step "
     "fitted inside the training fold. The full experiment log is in `output/experiments/regression_log.md`."
@@ -101,8 +111,8 @@ cells.append(md(
 cells.append(code("# %pip install -q numpy pandas matplotlib scikit-learn"))
 cells.append(md(
     "## Import Libraries\n\n"
-    "Every import of the notebook is kept in this cell. The repository root is added to the path so that the "
-    "from-scratch model in `src/kaggle/` can be imported."
+    "Every library import of the notebook is kept in this cell. The from-scratch code follows in the next "
+    "subsection, so nothing is imported from the repository."
 ))
 cells.append(code(
     "import json\n"
@@ -116,36 +126,17 @@ cells.append(code(
     "import pandas as pd\n"
     "from sklearn.linear_model import Lasso, LinearRegression, Ridge\n"
     "from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score\n"
-    "from sklearn.model_selection import train_test_split\n"
-    "\n"
-    "ROOT = next(p for p in [Path.cwd(), *Path.cwd().parents] if (p / 'src' / 'kaggle').exists())\n"
-    "sys.path.insert(0, str(ROOT))\n"
-    "\n"
-    "from src.kaggle.cv import paired, repeated_cv\n"
-    "from src.kaggle.eda import ks_stat\n"
-    "from src.kaggle.models import LinearRegressionGD\n"
-    "from src.kaggle.prep import MONEY, POS_GROUP, RegPrep\n"
-    "from src.kaggle.submit import FINAL, Y_MAX, Y_MIN, write"
+    "from sklearn.model_selection import train_test_split"
 ))
-cells.append(md("## Settings\n\nPaths and shared constants are kept in this class."))
-cells.append(code(
-    "class Settings:\n"
-    "    SEED       = 42\n"
-    "    DATA_DIR   = ROOT / 'data' / 't2-if3070-r-2026-2027'\n"
-    "    OUTPUT_DIR = ROOT / 'output'\n"
-    "    FIG_DIR    = OUTPUT_DIR / 'regression'\n"
-    "    MODEL_DIR  = OUTPUT_DIR / 'models'\n"
-    "    LOG_FILE   = OUTPUT_DIR / 'experiments' / 'regression_results.jsonl'\n"
-    "    BASELINE   = 6.9676\n"
-    "    SCRATCH    = '#2563EB'\n"
-    "    SKLEARN    = '#F97316'\n"
-    "    REFERENCE  = '#64748B'\n"
-    "\n"
-    "CFG = Settings()\n"
-    "for d in (CFG.OUTPUT_DIR, CFG.FIG_DIR, CFG.MODEL_DIR):\n"
-    "    d.mkdir(parents=True, exist_ok=True)\n"
-    "plt.rcParams.update({'figure.dpi': 100, 'savefig.dpi': 150, 'axes.titlesize': 14, 'axes.labelsize': 11})"
+cells += library_cells([("eda", ["ks_stat"])])
+cells.append(md(
+    "## Settings\n\n"
+    "Paths and shared constants are kept in this class. On Kaggle the data comes from `/kaggle/input/<slug>` and the "
+    "submissions go to `/kaggle/working`; in the repository the data comes from `data/<slug>` and the submissions go "
+    "to `output/submissions/`."
 ))
+cells.append(code(settings_code("t2-if3070-r-2026-2027", "regression", "regression_results.jsonl",
+                                "    BASELINE   = 6.9676\n")))
 cells.append(md("## Seed Everything\n\nA fixed seed keeps the results reproducible."))
 cells.append(code(
     "def seed_everything(seed: int):\n"
@@ -276,12 +267,8 @@ cells.append(md(
     "from-scratch `SoftmaxRegressionGD` (`src/kaggle/models.py`). Every statistic comes from the training split only, "
     "then transforms the other sets. The steps are implemented in `RegPrep` (`src/kaggle/prep.py`)."
 ))
+cells.append(log_cell(RESULTS))
 cells.append(code(
-    "LOG = pd.DataFrame([json.loads(l) for l in open(CFG.LOG_FILE, encoding='utf-8')]).drop_duplicates('name', keep='last').set_index('name')\n"
-    "\n"
-    "def cv_table(names):\n"
-    "    return LOG.loc[names, ['hypothesis', 'cv', 'std', 'gap']].round(5)\n"
-    "\n"
     "def rmse(y, p):\n"
     "    return float(np.sqrt(mean_squared_error(y, p)))\n"
     "\n"
@@ -611,6 +598,18 @@ cells.append(code(
     "    record(name, m.predict(Xv))\n"
     "    if m.solver == 'gd':\n"
     "        print(f'    iterations {m.n_iter_}, zero weights {(m.coef_ == 0).sum()} of {m.coef_.size}')\n"
+    "# the target is an integer: predict the mean of round(f), f ~ N(Xw + b, sigma^2) (see Improvements below)\n"
+    "sig_va = sigma_rows(FINAL['regression_1'], X_va)\n"
+    "record('GD + L1 (alpha 2e-4), rounded mean', gd_models['GD + L1 (alpha 2e-4)'].predict(Xv, round_sigma=sig_va))\n"
+    "# the integer rating is at most potensi + 1, and within potensi +- 1 from age 29 (support of the rounded value)\n"
+    "sup_va = support_rows(FINAL['regression_1'], X_va)\n"
+    "record('GD + L1, rounded mean, potensi support', gd_models['GD + L1 (alpha 2e-4)'].predict(Xv, round_sigma=sig_va, support=sup_va))\n"
+    "record('GD + L2 (alpha 1e-5), rounded mean', gd_models['GD + L2 (alpha 1e-5)'].predict(Xv, round_sigma=sig_va))\n"
+    "\n"
+    "# other from-scratch regressors of the references, on the plain numeric columns of the same matrix\n"
+    "num = np.array([not any(t in n for t in ('=', '*', 'thr_', 'nan_', 'rep_')) for n in imp.names_])\n"
+    "record('KNN regression k=10, correlation weights', KNN(k=10, learn='corr', task='reg').fit(Xt[:, num], y_tr).predict(Xv[:, num]))\n"
+    "record('CART regression tree (depth 10, leaf 10)', RegressionTree(max_depth=10, min_samples_leaf=10).fit(Xt[:, num], y_tr).predict(Xv[:, num]))\n"
     "diff = np.abs(gd_models['GD + L2 (alpha 1e-5)'].coef_ - gd_models['Normal equation + L2 (alpha 1e-5)'].coef_).max()\n"
     "print(f'max |w_GD - w_normal| = {diff:.2e}')"
 ))
@@ -655,7 +654,8 @@ cells.append(code(
     "    def fp(dtr, ytr, dfs):\n"
     "        prep = RegPrep(**cfg['prep']).fit(dtr, ytr)\n"
     "        m = LinearRegressionGD(**cfg['model']).fit(prep.transform(dtr), ytr)\n"
-    "        return [np.clip(m.predict(prep.transform(d)), Y_MIN, Y_MAX) for d in dfs]\n"
+    "        return [np.clip(m.predict(prep.transform(d), round_sigma=sigma_rows(cfg, d), support=support_rows(cfg, d)), Y_MIN, Y_MAX)\n"
+    "                for d in dfs]\n"
     "    return fp\n"
     "\n"
     "X_all = train_df.drop(columns='target')\n"
@@ -795,10 +795,14 @@ cells.append(code(
     "    cfg = FINAL[name]\n"
     "    prep = RegPrep(**cfg['prep']).fit(X_full, y_full)\n"
     "    model = LinearRegressionGD(**cfg['model']).fit(prep.transform(X_full), y_full)\n"
-    "    pred = np.clip(model.predict(prep.transform(test_df)), Y_MIN, Y_MAX)\n"
+    "    pred = np.clip(model.predict(prep.transform(test_df), round_sigma=sigma_rows(cfg, test_df),\n"
+    "                                 support=support_rows(cfg, test_df)), Y_MIN, Y_MAX)\n"
     "    path, digest = write(name, 'reg', pred, test_df, sample_df)\n"
     "    final_models[name] = (prep, model, pred)\n"
     "    print(f'{path.name}: {len(pred)} rows, mean {pred.mean():.3f}, CV RMSE {cv_live[name][\"cv\"]:.5f}, sha256 {digest[:16]}')\n"
+    "if CFG.ON_KAGGLE:\n"
+    "    # a notebook submission reads submission.csv from the output folder: submission 1\n"
+    "    (CFG.SUB_DIR / 'submission.csv').write_bytes((CFG.SUB_DIR / 'regression_1.csv').read_bytes())\n"
     "pd.read_csv(path, dtype={'id': str}).head()"
 ))
 

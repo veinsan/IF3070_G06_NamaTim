@@ -458,3 +458,151 @@ Both models converge on the full training set (GD stops on tolerance after 4,139
 | `classification_2.csv` | same features with median imputation, L2 alpha 3e-3 | 0.99037 | 0.0011 | +0.0068 | +0.00041 ± 0.00016 vs sub 1, +0.00062 ± 0.00017 vs sub 2 | imputation and penalty hedge, confirmed better than both round 3 files |
 
 Both CSVs change and need to be uploaded again. Submission 1 vs submission 2: +0.00019 ± 0.00015 in paired folds. By CV the third final pick is round 3 submission 1 (0.98996), already uploaded.
+
+## Round 5 (K-04)
+
+Same 15 folds as rounds 1 to 4 (`cv.make_splits`). A change is real only when the paired difference exceeds 2 SE. Reference: `r4_pb_en` (0.99056, round 4 submission 1). Runs are grouped as `r5_*` (15 folds, `classification_results.jsonl`) and `r5s_*` (screens on the 5 seed-0 folds, `r5_screen.jsonl`). Round 5 brings the reference algorithms of `CONSTRAINT.md` section 1 into the Kaggle search: SVM (priority), KNN, and the learned kernels.
+
+New code (all in `src/kaggle/`, `src/models/` untouched):
+
+- `svm.py`: soft-margin `SVC` and epsilon-`SVR` solved with SMO (Platt 1998) with the second-order working-set selection and update rules of LIBSVM (Fan, Chen, Lin, JMLR 2005); kernels linear / poly / RBF / ARD-RBF, and sums of kernel blocks on different column sets (one SVM, one combined kernel, as in MKL); Platt scaling for `predict_proba`; kernel learning by centered kernel-target alignment (Cristianini et al. 2002, Cortes et al. 2012) and by diagonal NCA (Goldberger et al. 2004). Checked against scikit-learn's `SVC` / `SVR` (LIBSVM) in `tests/test_kaggle_svm.py`.
+- `knn.py`: KNN (Minkowski, uniform or distance-weighted voting, learned feature weights by NCA or |correlation|) and a CART regression tree; both give the same predictions as scikit-learn on test data.
+- `foldcache.py`: the preprocessing of each of the 15 training folds is fitted once and cached (`data/cache_r5/`, git-ignored), so a kernel run takes seconds instead of the 8 minutes per fold of the round 4 feature map. A cached run and the exact pipeline give the same fold AUC (0.98613 vs 0.98613 on fold 0 of the RBF screen).
+- `eda5_*.py`: the round 5 analyses below (numbers and figures in `output/eda/r5_*`).
+
+### R5 EDA (`python -m src.kaggle.eda5_noise`, `eda5_neighbors`, `eda5_oof`, `eda5_errors`)
+
+- **Reproduction:** `eda5_oof.py` re-runs `r4_pb_en` on the 15 folds and gets 0.99056 exactly; its out-of-fold predictions (`output/eda/oof_r4_cls.npz`) feed the error analysis.
+- **Noise and sentinels** (`r5_noise.txt`): 13 of 81 columns are non-integer, all of them ratios or averages. 16 columns have test values outside the training range (for example `kata_terpanjang_mentah` 843 vs 509, `jumlah_persen` 97 vs 25); the thermometer code and the quantile-based shapes cap their effect at the last bin. `jumlah_hyperlink = 0` (1,049 rows) is 78% phishing against 46% elsewhere, already a separate thermometer step. No new sentinel.
+- **Near-duplicates and shift** (`r5_neighbors.txt`, `r5_neighbors.png`): in the raw z space the nearest-neighbour distance from validation rows to their training fold (quantiles 1% / 50%: 1.875 / 4.859) matches the distance from test rows to an equally large 80% training sample (1.952 / 4.877). Test has slightly fewer very close neighbours (0.73% below the 1% validation quantile), so no near-duplicate leak inflates CV against test. Rows with a neighbour closer than 2.6 share its label in 100% of cases, falling to 82% beyond distance 6. Distance-weighted KNN on this space: AUC 0.913 (k=1), 0.969 (5), 0.976 (15), 0.974 (50).
+- **Error analysis of `r4_pb_en`** (`r5_errors.txt`): rows against the `indeks_google` direction are 14% of the rows and 60% of the log loss (within-segment AUC 0.858), as in round 4. New: the OOF residual of a row correlates with the mean residual of its nearest training rows (r = 0.13 for k = 5, 0.31 in the closest quartile, 0.00 in the farthest). Rows that are close in feature space are wrong in the same direction, a local structure that a per-feature model cannot express and an RBF kernel can.
+
+- **Pairwise interactions left** (`eda5_interactions.py`, `r5_interactions.txt`): a 4 x 4 quartile grid of every pair of raw columns explains a share of the OOF residual variance at the chance level (median 0.92x of 9/n, 99th percentile 2.55x; the strongest pair `panjang_url` x `rata_kata_path` 4.3x, about the largest of 1,225 chance draws). The score-test pairs and bit x column products already took the coarse pairwise structure; what is left is local and of higher order, which is what an RBF kernel models.
+
+### R5 cycle 1: SVM kernels (screens on the seed-0 folds, then 15 folds)
+
+| Run | CV | paired vs `r4_pb_en` | gap | Decision |
+| --- | --- | --- | --- | --- |
+| RBF SVM on the raw z space, best of gamma {0.003, 0.01, 0.03} x C {1, 3, 10} (gamma 0.003, C 10; screen) | 0.98785 | -0.00275 ± 0.00063 | +0.0069 | an isotropic RBF weighs all 91 columns alike and cannot form sharp per-feature shapes |
+| linear SVM on the round 4 feature map, C 0.01 (C ≈ 1 / (n alpha); screen) | 0.99016 | -0.00044 ± 0.00060 | +0.0059 | same level as LR: hinge loss and log-loss give almost the same ranking here |
+| ARD-RBF with length scales learned by kernel-target alignment (fold 0) | 0.9836 | | | worse: alignment puts the weight on `indeks_google` and a NaN indicator, the features the linear part already has |
+| **one SVM, kernel K_lin(round 4 map) + 200 K_rbf(z, gamma 0.06), C 0.01** (`r5_mix_C0.01_w200_g0.06`) | **0.99166** | **+0.00110 ± 0.00027** | +0.0083 | real, 15 folds. Grid over C {0.005, 0.01, 0.02} x w {100, ..., 2000} x gamma {0.01, ..., 0.2}: optimum at gamma 0.04 to 0.06 and w 200 to 300, flat in C; a large w with a small gamma lets the RBF block replace the linear one (0.989) |
+
+The combined kernel is the SVM form of "smooth per-feature shapes plus a local correction": the linear block reproduces the round 4 Logistic Regression features, and the RBF block with a short length scale only acts between close rows, which is where the error analysis found structure left.
+
+Variants of the combined kernel (paired vs `r5_mix_C0.01_w200_g0.06`): RBF without the NaN indicators 0.99166 (+0.00000 ± 0.00003, kept: simpler), RBF on the median-imputed space 0.99159 (-0.00007 ± 0.00003, worse), round 3 linear map (no bit x column products) 0.99130 (-0.00035 ± 0.00015, worse), round 2 additive map 0.99108 (-0.00057 ± 0.00023, worse), gamma 0.05 / 0.08 with w 300 and w 400: noise.
+
+### R5 cycle 2: learning the RBF metric with NCA
+
+Diagonal NCA (Goldberger et al., NIPS 2004) learns one weight per raw column on the training rows of the fold by maximizing the leave-one-out accuracy of a soft nearest-neighbour rule. Used as is, the learned scales are too sharp (mean theta 0.28 to 0.71 against the tuned 0.06, fold 0 AUC 0.9895); used as relative weights, rescaled to mean 0.06, they help (fold 0 0.99073 → 0.99130, fold 1 0.99349 → 0.99407).
+
+| Run | CV | paired vs `r5_mix_C0.01_w200_g0.06` | paired vs `r4_pb_en` | gap | Decision |
+| --- | --- | --- | --- | --- | --- |
+| NCA weights (60 iterations, 3,000-row subsample) (`r5_nca60_g0.06_w200`) | 0.99226 | +0.00060 ± 0.00014 | +0.00170 ± 0.00028 | +0.0077 | real |
+| NCA 100 / 150 iterations | 0.99224 / 0.99222 | +0.00059 / +0.00056 | | +0.0078 | same as 60 |
+
+Paired vs `r5_nca60_g0.06_w200`: gamma 0.04 0.99231 (+0.00005 ± 0.00013), gamma 0.08 / 0.1 worse (-0.00028 / -0.00055), w 100 worse (-0.00040), w 400 0.99230 (+0.00005 ± 0.00010), C 0.005 worse (-0.00021 ± 0.00014), C 0.02 0.99224 (noise), **NCA on 5,000 rows 0.99241 (+0.00015 ± 0.00009, real)**: the metric improves with more training rows.
+NCA on every training row of the fold (`r5_nca60_suball`): 0.99240, +0.00014 ± 0.00008 vs `r5_nca60_g0.06_w200`, -0.00001 ± 0.00004 vs the 5,000-row run, +0.00184 ± 0.00026 vs `r4_pb_en`, gap +0.0076. Equal to the 5,000-row run; submission 1 uses every row, so CV and the final fit learn the metric the same way (no subsample).
+
+### R5 cycle 3: other reference classifiers (K-04)
+
+| Run | CV | gap | Note |
+| --- | --- | --- | --- |
+| KNN k 15, distance-weighted, Euclidean on the raw z space | 0.97559 | +0.0244 | lecture [4], [21] |
+| KNN k 30, same | 0.97453 | +0.0255 | |
+| KNN k 15 with NCA feature weights (learned on the training fold) | 0.98471 | +0.0153 | learned weights [21]: +0.0091 |
+| KNN k 30 with NCA feature weights | 0.98402 | +0.0160 | |
+
+KNN with a learned metric is far better than plain KNN but stays 0.006 below Logistic Regression; its learned metric is what the SVM's RBF block reuses.
+
+### R5 cycle 4: tuning and plateau of the NCA kernel (NCA on 5,000 rows to fit 10 workers in memory; same CV as every row)
+
+Paired vs `r5_nca60_sub5000` (0.99241): gamma 0.04 0.99245 (+0.00004 ± 0.00012), **w 300 0.99248 (+0.00007 ± 0.00006, passes 2 SE: new best `r5_p_w300`)**.
+
+Paired vs `r5_p_w300` (0.99248): C 0.02 0.99239 (-0.00009 ± 0.00007), NCA 100 iterations 0.99248 (-0.00000), median-imputed RBF space 0.99230 (-0.00018 ± 0.00007), NaN indicators kept in the RBF space 0.99241 (-0.00007), + degree-2 polynomial block 0.99241 (-0.00007), round 3 linear map 0.99220 (-0.00028 ± 0.00011), the four KNN runs (-0.008 to -0.018), w 400 0.99250 (+0.00001 ± 0.00005), w 500 0.99248, **gamma 0.05 0.99257 (+0.00009 ± 0.00007, passes 2 SE, 10 of 15 folds better: new best `r5_q_g0.05`)**.
+
+Both steps are small and sit on a flat optimum; they pass the 2 SE rule and are adopted as the rule says.
+
+Paired vs `r5_q_g0.05` (0.99257):
+
+| Run | CV | paired |
+| --- | --- | --- |
+| gamma 0.04, w 400 | 0.99250 | -0.00007 ± 0.00008 |
+| NCA 100 iterations (gamma 0.06, w 300) | 0.99256 | -0.00001 ± 0.00009 |
+| C 0.005 | 0.99244 | -0.00013 ± 0.00010 |
+| gamma 0.045 | 0.99256 | -0.00001 ± 0.00004 |
+| gamma 0.055 | 0.99254 | -0.00003 ± 0.00004 |
+| w 250 | 0.99255 | -0.00002 ± 0.00003 |
+| w 400 | 0.99258 | +0.00001 ± 0.00004 |
+| C 0.02 | 0.99257 | -0.00001 ± 0.00001 |
+| C 0.007 | 0.99257 | +0.00000 ± 0.00003 |
+| NCA 40 iterations | 0.99237 | -0.00020 ± 0.00006 |
+
+## Round 5 plateau check (classification)
+
+After `r5_q_g0.05`, 10 runs in a row give no paired gain above 2 SE (bandwidth 0.04 to 0.055, weight 250 to 400, C 0.005 to 0.02, NCA 40 / 100 iterations). Every direction of the round 5 brief was tried: deep EDA (noise, sentinels, interactions, OOF error analysis, near-duplicates, shift), SVM with SMO and linear / polynomial / RBF kernels, learned kernels (kernel-target alignment: worse; NCA feature weights: the gain of the round), one SVM with one combined kernel (MKL-style sum of a linear and an RBF block, weights chosen by CV), and KNN with learned feature weights. Not done: radius-margin / span-bound kernel learning (Chapelle et al. 2002) and SimpleMKL weight learning (Rakotomamonjy 2008); NCA was the kernel-learning criterion that worked, and the two-block weight was chosen by CV instead. Classification is at its plateau.
+
+## Round 5 final choice (classification)
+
+Exact submission pipeline (`python -m src.kaggle.exp5 final classification_1 classification_2`, float64 preprocessing, float32 kernel matrix). The cached runs and the exact pipeline agree: submission 2 gives the same 15 fold AUCs as its cached run `r5_mixv_raw`.
+
+| Submission | Configuration | CV AUC | std | gap | vs round 4 (paired) | Reason |
+| --- | --- | --- | --- | --- | --- | --- |
+| `classification_1.csv` | one SVM (SMO, C 0.01), kernel = linear on the round 4 Logistic Regression feature map (1,437 columns) + 300 x ARD-RBF on the 81 raw columns (log1p, per-pattern imputation, z-score) with feature weights learned by diagonal NCA on every training row (60 iterations), rescaled to mean 0.05; Platt sigmoid on the training decision values | **0.99259** | 0.0011 | +0.0074 | +0.00203 ± 0.00031 vs sub 1 (15 of 15 folds), +0.00222 ± 0.00029 vs sub 2 | best CV |
+| `classification_2.csv` | same SVM with an isotropic RBF block (gamma 0.06, w 200), no kernel learning | 0.99166 | 0.0011 | +0.0083 | +0.00110 ± 0.00029 vs sub 1, +0.00129 ± 0.00030 vs sub 2 | kernel-learning hedge: if the learned metric transfers worse to test, the isotropic kernel still carries the local correction |
+
+Submission 1 vs submission 2: +0.00093 ± 0.00013 (15 of 15 folds). Train AUC is 1.0 for both: the short-range RBF block can separate every training row, so the gap is the whole training-validation difference (0.0074 and 0.0083, close to round 4's 0.0062). The shift check of round 5 (validation-to-train and test-to-train nearest-neighbour distances match) is what makes a local kernel term safe to transfer to test. Predicted mean on test 0.491 / 0.489 (train prior 0.502, `indeks_google` rate 0.524 in test vs 0.536 in train, as in rounds 2 to 4). By CV the third final pick is round 4 submission 1 (0.99056), already uploaded.
+
+Public leaderboard after upload (30% of test, about 1,023 rows; recorded 2026-11-28): submission 1 **0.99050**, submission 2 0.98982. The order matches CV (+0.00068 public, +0.00093 CV). Submission 1 is 0.00245 above the best earlier public score (round 3 submission 1, 0.98805), against +0.0026 expected from CV (0.98996 → 0.99259), within the public AUC noise of about ±0.003. Nothing in this changes the CV-based choice; the final picks stay both round 5 files plus round 4 submission 1.
+
+## Round 5b (after the upload, same day): further directions (paired vs `r5_q_g0.05` unless noted)
+
+The user asked for more exploration within `CONSTRAINT.md`. Choices still come from CV only; the public score was not used.
+
+| Run | Idea | CV | paired | Decision |
+| --- | --- | --- | --- | --- |
+| `r5b_enn10_0.9` / `enn10_0.8` / `enn20_0.85` | edited nearest neighbour (Wilson 1972, instance selection in [21]) in the NCA space: drop training rows whose neighbours mostly disagree | 0.99120 / 0.99044 / 0.99084 | -0.00137 / -0.00213 / -0.00173 | clearly worse: the rows that look mislabeled carry signal the local kernel uses. The label-noise hypothesis of rounds 3 and 4 is not supported |
+| `r5b_ramp_s-1.0` / `-0.5` / `0.0` | ramp loss by CCCP (Collobert et al. 2006) | 0.99257 (all three) | 0.00000 | no effect: the SVM separates every training row (train AUC 1.0), so no row has a negative margin for the ramp to cap |
+| `r5b_l2_C0.01` / `C0.003` | squared hinge (L2-SVM, Hsieh et al. 2008) | 0.99254 / 0.99237 | -0.00003 / -0.00020 | same or worse |
+| `r5b_grp_w75` | + one NCA-RBF block per feature group (URL, text, page, external) | 0.99246 | -0.00012 ± 0.00017 | noise |
+| `r5b_grp_only_w100` | group blocks instead of the full NCA block | 0.99034 | -0.00223 | worse: the useful local structure crosses feature groups |
+| `r5b_full_it30` / `it80` | full NCA projection refined from the diagonal (Goldberger et al. 2004) | 0.99141 / 0.99133 | -0.00116 / -0.00124 | worse: 81 x 81 parameters overfit the 3,000-row subsample |
+| `r5b_ncalog_it60_g0.05` / `it30` / `it60_g0.04` | NCA with the log-likelihood objective | 0.99260 / 0.99225 / 0.99252 | +0.00003 ± 0.00007 / worse / worse | noise |
+| `r5b_ms_local` / `ms_broad` | a second NCA-RBF block at gamma 0.2 / 0.015 | 0.99251 / 0.99231 | -0.00006 / -0.00026 | noise / worse |
+| **`r5b_rbf_pb`** | **+ an RBF block on the round 4 feature map itself (gamma 0.002, w 100)** | **0.99263** | **+0.00006 ± 0.00004** | **real (passes 2 SE)** |
+| **`r5c_pb_g0.004_w100`** | same block with gamma 0.004 | **0.99269** | **+0.00006 ± 0.00003 vs `r5b_rbf_pb`; +0.00012 ± 0.00005 vs `r5_q_g0.05`; +0.00214 ± 0.00035 vs `r4_pb_en`** | **new best** |
+
+Plateau check on `r5c_pb_g0.004_w100` (paired): map RBF gamma 0.002 / w 50 -0.00009, gamma 0.002 / w 200 -0.00005, gamma 0.008 / w 100 +0.00000, gamma 0.016 -0.00008, gamma 0.004 / w 200 +0.00002 (2 SE 0.00002, not above), gamma 0.008 / w 200 +0.00001, C 0.02 +0.00000, C 0.005 -0.00002, NCA block w 200 -0.00005, NCA gamma 0.06 -0.00004, map RBF without the NCA block 0.99168 (-0.00102). Eleven runs in a row without a gain above 2 SE: classification is at its plateau again. The third block measures closeness in the thermometer (quantile-rank) space, which is robust to the heavy tails of the raw counts; it adds a little next to the NCA block but cannot replace it.
+
+Submission 1 adopts the three-block kernel (NCA on every training row as before); submission 2 (isotropic two-block hedge) stays as uploaded.
+
+Exact pipeline of the new submission 1 (`r5_final_classification_1`, logged again under the same name; the earlier two-block run is 0.99259): **0.99270**, std 0.0011, gap +0.0073, +0.00214 ± 0.00033 vs `r4_pb_en` (15 of 15 folds), +0.00104 ± 0.00015 vs submission 2. New `classification_1.csv` sha256 `36b08589…`; the other three files are unchanged.
+
+## Round 5c to 5f: AGOP feature weights, Laplacian kernels, a polynomial kernel on the map (paired vs `r5c_pb_g0.004_w100` unless noted)
+
+AGOP (average gradient outer product of a kernel ridge surrogate, Recursive Feature Machine, Radhakrishnan et al., Science 2024) was taken as an idea from IF3170 G04's SVM report and written from the paper (no code taken). The weighted Laplacian kernel exp(-sum_d theta_d |a_d - b_d|) (Chapelle, Haffner, Vapnik 1999) uses the square roots of the learned NCA / AGOP weights.
+
+| Run | Idea | CV | Decision |
+| --- | --- | --- | --- |
+| `r5d_agop_p0.5_r2` / `p1_r2` / `p0.5_r1` | AGOP weights instead of NCA in the RBF block | 0.99248 / 0.99220 / 0.99258 | worse than NCA (0.99269) |
+| `r5d_lap_nca_g0.02` / `g0.05` / `g0.08` / `g0.12` | Laplacian with NCA weights instead of the NCA-RBF | 0.99190 / 0.99261 / 0.99274 / 0.99239 | same level as the RBF at gamma 0.08 (+0.00005 ± 0.00013) |
+| `r5d_lap_agop_g0.03` | Laplacian with AGOP weights | 0.99199 | worse |
+| **`r5d_rbf_plus_lap`** | **+ an NCA-Laplacian block (gamma 0.05, w 100) next to the NCA-RBF** | **0.99279** | **+0.00010 ± 0.00003 (14 of 15 folds): real** |
+| `r5e_lap_w200` | Laplacian weight 200 | 0.99283 | +0.00004 ± 0.00002 vs `r5d_rbf_plus_lap`: real |
+| **`r5e_lap_w300`** | **Laplacian weight 300** | **0.99286** | **+0.00003 ± 0.00002 vs w 200: real, new best (+0.00230 ± 0.00035 vs `r4_pb_en`)** |
+
+The L1 and L2 distances on the same learned metric see closeness differently (L1 is less dominated by one large difference), and their sum is better than either. Laplacian gamma 0.03 / 0.08 and w 50 / 100 at gamma 0.08 were noise or worse.
+
+Plateau check on `r5e_lap_w300` (paired): Laplacian w 400 -0.000002, w 500 -0.000007, w 700 -0.00003, NCA-RBF w 200 -0.000015, + a degree-2 polynomial kernel on the thermometer map (every product of two threshold bits, the kernel form of summed depth-2 trees) at w 20 / 100 / 400: 0.99285 each (noise; the map RBF block already carries these interactions), and the four `r5f_p_*` runs below.
+Paired on `r5e_lap_w300` (cont.): C 0.02 gives the same 15 folds (+0.000000), NCA-RBF gamma 0.06 +0.000012 ± 0.000031, Laplacian gamma 0.04 -0.000038 ± 0.000023, map RBF gamma 0.008 +0.000011 ± 0.000025. Eleven runs in a row without a gain above 2 SE: classification is at its plateau.
+
+## Round 5 final choice, revised (classification)
+
+| Submission | Configuration | CV AUC | vs round 4 submission 1 (paired) |
+| --- | --- | --- | --- |
+| `classification_1.csv` | one SVM (SMO, C 0.01), kernel = linear on the round 4 map + 300 x NCA-RBF on z (gamma 0.05) + 100 x RBF on the map (gamma 0.004) + 300 x NCA-Laplacian on z (gamma 0.05); NCA on every training row | **0.99285** (exact pipeline `r5_final_classification_1`; cached 5,000-row NCA 0.99286) | about +0.0023 (cached run: +0.00230 ± 0.00034) |
+| `classification_2.csv` | unchanged: linear + isotropic RBF (gamma 0.06, w 200) | 0.99166 | +0.00110 ± 0.00029 |
+
+New `classification_1.csv` sha256 `d5c7cf5d…`. Uploaded so far: the two-block submission 1 (CV 0.99259, public 0.99050) and submission 2 (public 0.98982); the four-block file still has to be uploaded.
+
+Public leaderboard of the four-block `classification_1.csv` (uploaded 2026-11-29): **0.99139**, +0.00089 over the two-block file (0.99050); CV expected +0.00026, within the public AUC noise of about ±0.003. Recorded only; the choice stays CV-based.

@@ -1,7 +1,9 @@
 """Builder for kaggle_classification.ipynb. Run: python src/experiments/build_kaggle_classification.py"""
 from pathlib import Path
 
-from nbtools import HR, TEAM, TOC, code, md, section, write_notebook
+from nbtools import HR, TEAM, TOC, code, library_cells, log_cell, md, section, settings_code, write_notebook
+
+RESULTS = Path(__file__).resolve().parents[2] / "output" / "experiments" / "classification_results.jsonl"
 
 OUT = Path(__file__).parent / "kaggle_classification.ipynb"
 cells = []
@@ -59,26 +61,36 @@ cells.append(md(
 ))
 cells.append(md(
     "## Approach\n\n"
-    "Three from-scratch classifiers are compared: C4.5, Logistic Regression (L1, L2, Elastic Net), and Naive Bayes. "
-    "Logistic Regression wins clearly once each feature is given a flexible, smooth shape. Each numeric feature with "
+    "Five from-scratch classifiers are compared: KNN, C4.5, Logistic Regression (L1, L2, Elastic Net), Naive Bayes, "
+    "and SVM. The submissions come from one SVM with one combined kernel: a linear kernel on the Logistic Regression "
+    "feature map described next, plus an RBF kernel on the raw (log, imputed, standardized) features whose feature "
+    "weights are learned with NCA on the training rows, plus (submission 1) a short-range RBF kernel on the feature "
+    "map itself. The linear block carries the smooth per-feature shapes, and "
+    "the short-range RBF block corrects the score where close rows share a label more often than the per-feature "
+    "model predicts. Logistic Regression wins clearly among the per-feature models once each feature is given a "
+    "flexible, smooth shape. Each numeric feature with "
     "more than 10 distinct values is expanded into a thermometer code over 32 training quantiles, and with L2 this acts "
     "as a smoothness prior on the per-feature effect. The whole thermometer block is copied once more for rows with "
     "`indeks_google = 1`, so indexed and unindexed domains get their own shape per feature. 30 pairwise interactions "
     "ranked by a score test on the training rows are added with a penalty eight times stronger than on the other "
     "weights, and a second score-test stage adds 150 varying-coefficient products (a thermometer bit of one feature "
-    "times another standardized feature, so the slope of the second feature changes above a cut of the first). The first submission also fills missing values with one regression per missingness pattern "
-    "instead of the median and is fitted with an elastic net (5% L1); the second keeps the median and pure L2.\n\n"
+    "times another standardized feature, so the slope of the second feature changes above a cut of the first). Missing "
+    "values are filled with one regression per missingness pattern instead of the median. The second submission is "
+    "the same SVM with an isotropic RBF block (no learned feature weights).\n\n"
     "```\n"
     "raw features (81)\n"
     "    |\n"
     "    +-- sentinel -1 -> NaN, NaN indicators, log1p (skewed), z-score                  [raw part]\n"
-    "    +-- impute: one least-squares model per NaN pattern (submission 1) or median (2)  [missing values]\n"
+    "    +-- impute: one least-squares model per NaN pattern                               [missing values]\n"
     "    +-- thermometer code x > q_i over 32 train quantiles (> 10 distinct values)       [shape part]\n"
     "    +-- indeks_google x thermometer block                                             [index-specific shapes]\n"
     "    +-- 30 products ranked by a score test, 8x L2 (column scale 0.35)                 [interaction part]\n"
-    "    +-- 150 (thermometer bit) x (feature) products, second score-test stage, 8x L2    [varying slopes]\n"
+    "    +-- 200 (thermometer bit) x (feature) products, second score-test stage, 8x L2    [varying slopes]\n"
+    "         |                                            = feature map phi(x), 1,437 columns\n"
+    "    raw part z (81 log / imputed / z-scored columns), NCA feature weights theta       [RBF space]\n"
     "         |\n"
-    "    Logistic Regression (elastic net 5% L1 or L2, batch GD with Nesterov momentum) -> P(phishing)\n"
+    "    SVM (SMO), kernel phi(x).phi(x') + 300 exp(-sum_d theta_d (z_d - z'_d)^2) + 100 exp(-0.004 ||phi(x) - phi(x')||^2)\n"
+    "               + 300 exp(-sum_d sqrt(theta_d) |z_d - z'_d|), C = 0.01 -> Platt -> P(phishing)\n"
     "```\n\n"
     "Decisions come from repeated stratified 5-fold cross-validation (3 repeats, seeds 0 to 2) with every "
     "preprocessing statistic fitted inside the training fold. The full experiment log is in "
@@ -98,8 +110,8 @@ cells.append(md(
 cells.append(code("# %pip install -q numpy pandas matplotlib scikit-learn"))
 cells.append(md(
     "## Import Libraries\n\n"
-    "Every import of the notebook is kept in this cell. The repository root is added to the path so that the "
-    "from-scratch models in `src/kaggle/` can be imported."
+    "Every library import of the notebook is kept in this cell. The from-scratch code follows in the next "
+    "subsection, so nothing is imported from the repository."
 ))
 cells.append(code(
     "import hashlib\n"
@@ -116,38 +128,18 @@ cells.append(code(
     "from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, roc_auc_score, roc_curve\n"
     "from sklearn.model_selection import train_test_split\n"
     "from sklearn.naive_bayes import CategoricalNB, GaussianNB\n"
-    "from sklearn.tree import DecisionTreeClassifier\n"
-    "\n"
-    "ROOT = next(p for p in [Path.cwd(), *Path.cwd().parents] if (p / 'src' / 'kaggle').exists())\n"
-    "sys.path.insert(0, str(ROOT))\n"
-    "\n"
-    "from src.kaggle.cv import paired, repeated_cv\n"
-    "from src.kaggle.eda import ks_stat\n"
-    "from src.kaggle.exp_cls import NB_BIN_PREP, TREE_PREP, drop_conflicts\n"
-    "from src.kaggle.models import C45Tree, LogisticRegressionGD, NaiveBayes\n"
-    "from src.kaggle.prep import ClsPrep, _auc\n"
-    "from src.kaggle.submit import FINAL, write"
+    "from sklearn.neighbors import KNeighborsClassifier\n"
+    "from sklearn.svm import SVC as SkSVC\n"
+    "from sklearn.tree import DecisionTreeClassifier"
 ))
-cells.append(md("## Settings\n\nPaths and shared constants are kept in this class."))
-cells.append(code(
-    "class Settings:\n"
-    "    SEED       = 42\n"
-    "    DATA_DIR   = ROOT / 'data' / 't2-if3070-c-2026-2027'\n"
-    "    OUTPUT_DIR = ROOT / 'output'\n"
-    "    FIG_DIR    = OUTPUT_DIR / 'classification'\n"
-    "    MODEL_DIR  = OUTPUT_DIR / 'models'\n"
-    "    LOG_FILE   = OUTPUT_DIR / 'experiments' / 'classification_results.jsonl'\n"
-    "    SCRATCH    = '#2563EB'\n"
-    "    SKLEARN    = '#F97316'\n"
-    "    REFERENCE  = '#64748B'\n"
-    "    POSITIVE   = '#DC2626'\n"
-    "    NEGATIVE   = '#16A34A'\n"
-    "\n"
-    "CFG = Settings()\n"
-    "for d in (CFG.OUTPUT_DIR, CFG.FIG_DIR, CFG.MODEL_DIR):\n"
-    "    d.mkdir(parents=True, exist_ok=True)\n"
-    "plt.rcParams.update({'figure.dpi': 100, 'savefig.dpi': 150, 'axes.titlesize': 14, 'axes.labelsize': 11})"
+cells += library_cells([("eda", ["ks_stat"]), ("exp_cls", ["TREE_PREP", "NB_BIN_PREP", "drop_conflicts"])])
+cells.append(md(
+    "## Settings\n\n"
+    "Paths and shared constants are kept in this class. On Kaggle the data comes from `/kaggle/input/<slug>` and the "
+    "submissions go to `/kaggle/working`; in the repository the data comes from `data/<slug>` and the submissions go "
+    "to `output/submissions/`."
 ))
+cells.append(code(settings_code("t2-if3070-c-2026-2027", "classification", "classification_results.jsonl")))
 cells.append(md("## Seed Everything\n\nA fixed seed keeps the results reproducible."))
 cells.append(code(
     "def seed_everything(seed: int):\n"
@@ -280,12 +272,7 @@ cells.append(md(
     "Preparation steps may use `sklearn`. Every statistic comes from the training split only, then transforms the "
     "other sets. The steps are implemented in `ClsPrep` (`src/kaggle/prep.py`), and each one is shown here on its own."
 ))
-cells.append(code(
-    "LOG = pd.DataFrame([json.loads(l) for l in open(CFG.LOG_FILE, encoding='utf-8')]).drop_duplicates('name', keep='last').set_index('name')\n"
-    "\n"
-    "def cv_table(names):\n"
-    "    return LOG.loc[names, ['hypothesis', 'cv', 'std', 'gap']].round(5)"
-))
+cells.append(log_cell(RESULTS))
 cells.append(md(
     "## Select Data\n\n"
     "Selection decides which records and attributes stay. The `id` column is dropped, since it carries no signal "
@@ -319,7 +306,7 @@ cells.append(code(
     "print('training medians:', demo.median_[demo.nan_cols_].round(3).to_dict())\n"
     "print('NaN left after transform (val):', int(np.isnan(demo.transform(X_va)).sum()))\n"
     "\n"
-    "imp = ClsPrep(**FINAL['classification_1']['prep']).fit(X_tr, y_tr)\n"
+    "imp = ClsPrep(**CLS_POOL).fit(X_tr, y_tr)\n"
     "print('pattern models:', len(imp.imp_pat_), '| fallback models:', len(imp.imp_))\n"
     "# recovery check: hide observed values in the validation split, impute them back, compare with the median\n"
     "for col in ['panjang_url', 'jumlah_garis_miring', 'usia_domain']:\n"
@@ -412,14 +399,12 @@ cells.append(md(
     "$b$ change above one cut of $a$, a varying-coefficient term (Hastie and Tibshirani, JRSS-B 1993)."
 ))
 cells.append(code(
-    "best = ClsPrep(**FINAL['classification_1']['prep']).fit(X_tr, y_tr)\n"
+    "best = ClsPrep(**CLS_POOL).fit(X_tr, y_tr)\n"
     "Xt = best.transform(X_tr)\n"
     "names = pd.Series(best.names_)\n"
     "print('raw:', len(best.cols_) + len(best.nan_cols_), '| thermometer:', names.str.startswith('thr_').sum(),\n"
     "      '| index-specific copies:', names.str.startswith('indeks_google*').sum())\n"
-    "best2 = ClsPrep(**FINAL['classification_2']['prep']).fit(X_tr, y_tr)\n"
     "print('score-test pairs (first 5):', best.pairs_[:5])\n"
-    "print('pairs shared with submission 2:', len(set(best.pairs_) & set(best2.pairs_)), 'of', len(best.pairs_))\n"
     "print('bit x feature products:', len(best.pairs2_), '| first 5:', best.pairs2_[:5])\n"
     "cv_table(['lr_log', 'lr_bins10_a1e-3', 'lr_spl8_a1e-3', 'lr_thermo32_a3e-3', 'lr_thermo32_pairs15_a3e-3',\n"
     "          'r2_thp15_mu10', 'r2_split_thermo_a5e-3', 'r2_split_add_a3e-3', 'r2_spa_sc30',\n"
@@ -527,8 +512,9 @@ cells.append(md(
 ))
 cells.append(code(
     "PIPELINES = {\n"
-    "    'lr': FINAL['classification_1']['prep'],\n"
-    "    'lr_median': FINAL['classification_2']['prep'],\n"
+    "    'lr': CLS_POOL,                         # also the linear block of the SVM kernel\n"
+    "    'lr_median': dict(CLS_POOL, impute='median'),\n"
+    "    'raw': dict(impute='pattern'),          # z space of the RBF block and of KNN\n"
     "    'c45': TREE_PREP,\n"
     "    'nb': dict(NB_BIN_PREP, bins=10),\n"
     "}\n"
@@ -547,13 +533,45 @@ cells.append(code(
 # ---------------------------------------------------------------------------
 cells.append(section("Modeling and Validation", "7"))
 cells.append(md(
-    "The target is `target` (1 phishing). The models here are implemented from scratch with NumPy in "
-    "`src/kaggle/models.py`. Each one is trained on the training split and scored on the validation split."
+    "The target is `target` (1 phishing). The models here are implemented from scratch with NumPy (the "
+    "From-Scratch Library cells of section 2). Each one is trained on the training split and scored on the "
+    "validation split."
 ))
 cells.append(md("## K-Nearest Neighbors\n\nThis part covers the nearest neighbor classifier and its validation."))
 cells.append(md(
-    "KNN is not chosen. The specification lets each group pick Logistic Regression or KNN, and this group "
-    "implemented Logistic Regression."
+    "KNN follows lectures [4] and [21]: Euclidean distance on the log-transformed, imputed, standardized features, "
+    "and distance-weighted voting, so `predict_proba` is the weighted vote share. KNN suffers from irrelevant "
+    "features [21], so the second variant learns one weight per feature on the training rows with diagonal "
+    "Neighbourhood Components Analysis (Goldberger et al., NIPS 2004): the weights maximize the leave-one-out "
+    "accuracy of a soft nearest-neighbour rule. Ties in distance break by training-row order."
+))
+cells.append(code(
+    "results = {}\n"
+    "\n"
+    "def record(name, p_va, model=None):\n"
+    "    results[name] = dict(auc=roc_auc_score(y_va, p_va), acc=accuracy_score(y_va, p_va >= 0.5),\n"
+    "                         f1=f1_score(y_va, p_va >= 0.5), proba=p_va)\n"
+    "    print(f\"{name:44s} AUC {results[name]['auc']:.4f}  acc {results[name]['acc']:.4f}  F1 {results[name]['f1']:.4f}\")\n"
+    "\n"
+    "zprep, (Ztr, Zva) = prepare('raw', X_tr, y_tr, X_va)\n"
+    "raw_cols = np.array(zprep.kinds_) == 'raw'   # the NaN indicators carry no signal (equal NaN rates per class)\n"
+    "Ztr, Zva = Ztr[:, raw_cols], Zva[:, raw_cols]\n"
+    "knn_models = {\n"
+    "    'KNN k=15 (Euclidean, distance-weighted)': KNN(k=15),\n"
+    "    'KNN k=15, NCA feature weights': KNN(k=15, learn='nca', nca_kw=dict(n_iter=60)),\n"
+    "}\n"
+    "for name, m in knn_models.items():\n"
+    "    record(name, m.fit(Ztr, y_tr).predict_proba(Zva)[:, 1])\n"
+    "w_nca = pd.Series(knn_models['KNN k=15, NCA feature weights'].w_, index=np.array(zprep.names_)[raw_cols])\n"
+    "print('largest NCA feature weights:', w_nca.sort_values(ascending=False).head(6).round(2).to_dict())"
+))
+cells.append(md(
+    "#### Insights\n\n"
+    "> Plain KNN treats all 81 standardized features alike and stays far below the linear models (about 0.970 AUC on "
+    "this split). The NCA weights lift it to about 0.981, because the distance then concentrates on the columns whose "
+    "neighbourhoods share a label (for example hyphens, repeated characters, the copyright flag, domain age, and web "
+    "traffic). KNN still stays below Logistic Regression; its real use here is the learned metric, which the SVM "
+    "below reuses in its RBF block."
 ))
 cells.append(md(
     "## Decision Tree Learning\n\n"
@@ -562,13 +580,6 @@ cells.append(md(
     "factor `cf`, and Laplace-corrected leaf probabilities."
 ))
 cells.append(code(
-    "results = {}\n"
-    "\n"
-    "def record(name, p_va, model=None):\n"
-    "    results[name] = dict(auc=roc_auc_score(y_va, p_va), acc=accuracy_score(y_va, p_va >= 0.5),\n"
-    "                         f1=f1_score(y_va, p_va >= 0.5), proba=p_va)\n"
-    "    print(f\"{name:28s} AUC {results[name]['auc']:.4f}  acc {results[name]['acc']:.4f}  F1 {results[name]['f1']:.4f}\")\n"
-    "\n"
     "_, (Ttr, Tva) = prepare('c45', X_tr, y_tr, X_va)\n"
     "for name, kw in [('C4.5 cf=0.25', {}), ('C4.5 unpruned', dict(pruning=False)), ('C4.5 cf=0.5 leaf=5', dict(cf=0.5, min_samples_leaf=5, min_samples_split=10))]:\n"
     "    tree = C45Tree(**kw).fit(Ttr, y_tr)\n"
@@ -633,13 +644,68 @@ cells.append(md(
     "features are strongly correlated, and Naive Bayes counts their shared evidence several times, which pushes "
     "probabilities to the extremes and blurs the ranking."
 ))
+cells.append(md(
+    "## Support Vector Machine\n\n"
+    "This part covers the soft-margin SVM of lectures [17] to [19]: maximize the margin $2/\\lVert w\\rVert$ with "
+    "slack variables and penalty $C$, solved in the dual with a kernel. NumPy has no quadratic programming solver, "
+    "so the dual is solved with SMO (Platt 1998) using the second-order working-set selection and update rules of "
+    "LIBSVM (Fan, Chen, and Lin, JMLR 2005). `predict_proba` maps the decision value through a Platt sigmoid fitted "
+    "on the training rows, which leaves the ranking and the AUC unchanged.\n\n"
+    "The submitted kernel is one sum of four blocks, so the SVM stays one model with one kernel (as in multiple "
+    "kernel learning):\n\n"
+    "$$K(x, x') = \\phi(x)^\\top \\phi(x') + w \\exp\\Big(-\\sum_d \\theta_d (z_d - z'_d)^2\\Big) + v \\exp\\big(-\\eta \\lVert \\phi(x) - \\phi(x') \\rVert^2\\big) + u \\exp\\Big(-\\sum_d \\sqrt{\\theta_d}\\, |z_d - z'_d|\\Big)$$\n\n"
+    "$\\phi$ is the Logistic Regression feature map of section 5 (thermometer shapes, index copy, pairs, bit x "
+    "feature products), and $z$ is the raw space (log1p, imputation, z-score). The linear block gives the SVM the "
+    "same smooth per-feature shapes as Logistic Regression. The RBF block adds a local correction: rows that are "
+    "close in the raw space share the label more often than the per-feature model predicts (section 11). The feature "
+    "weights $\\theta_d$ are learned on the training rows with diagonal NCA, rescaled to mean $\\gamma = 0.05$ (0.06 for the isotropic hedge), and "
+    "$w = 300$ (200 for the isotropic hedge), $C = 0.01$ come from repeated CV. The third block ($v = 100$, "
+    "$\\eta = 0.004$, submission 1 only) measures closeness in the feature map itself, that is in quantile ranks of "
+    "the thermometer code, which is robust to the heavy tails of the raw counts. The fourth block ($u = 300$, "
+    "submission 1 only) is a weighted Laplacian kernel (Chapelle, Haffner, and Vapnik 1999) on the same NCA metric: "
+    "an L1 distance is less dominated by one large difference than the squared distance, and the two together rank "
+    "better than either."
+))
+cells.append(code(
+    "preps_s, blocks_nca, Str, (Sva,) = svc_matrices(FINAL['classification_1'], X_tr, y_tr, [X_va])\n"
+    "lin_b, nca_b, pb_b, lap_b = blocks_nca\n"
+    "iso_b = dict(RBF_ISO, cols=nca_b['cols']); iso_b.pop('sel')\n"
+    "svm_models = {\n"
+    "    'SVM linear kernel on the LR map, C=0.01': SVC(C=0.01, blocks=[lin_b], dtype=np.float32),\n"
+    "    'SVM RBF kernel on z, C=10, gamma=0.003': SVC(C=10.0, blocks=[dict(kind='rbf', gamma=0.003, cols=nca_b['cols'])], dtype=np.float32),\n"
+    "    'SVM linear + RBF kernel (isotropic)': SVC(C=0.01, blocks=[lin_b, iso_b], dtype=np.float32),\n"
+    "    'SVM linear + RBF kernel, NCA weights': SVC(C=0.01, blocks=[lin_b, nca_b], dtype=np.float32),\n"
+    "    'SVM submitted kernel (+ RBF on the map)': SVC(C=0.01, blocks=blocks_nca, dtype=np.float32),\n"
+    "}\n"
+    "for name, m in svm_models.items():\n"
+    "    t0 = time.time(); m.fit(Str, y_tr)\n"
+    "    record(name, m.predict_proba(Sva)[:, 1])\n"
+    "    print(f'    support vectors {m.n_sv_} ({m.n_bound_} at C), SMO iterations {m.n_iter_}, {time.time() - t0:.1f} s')\n"
+    "\n"
+    "theta = pd.Series(svm_models['SVM submitted kernel (+ RBF on the map)'].blocks_[1]['theta'],\n"
+    "                  index=np.array(preps_s['z'].names_)[np.array(preps_s['z'].kinds_) == 'raw'])\n"
+    "fig, ax = plt.subplots(figsize=(10, 5))\n"
+    "top = theta.sort_values(ascending=False).head(20)[::-1]\n"
+    "ax.barh(top.index, top.values, color=CFG.SCRATCH); ax.axvline(0.06, color=CFG.REFERENCE, ls='--', label='isotropic gamma')\n"
+    "ax.set_xlabel('learned feature weight theta_d'); ax.set_title('RBF block: NCA feature weights (training split)'); ax.legend()\n"
+    "fig.tight_layout(); fig.savefig(CFG.FIG_DIR / 'svm_nca_weights.png'); plt.show()"
+))
+cells.append(md(
+    "#### Insights\n\n"
+    "> The linear kernel on the Logistic Regression map gives the same ranking as Logistic Regression: hinge loss and "
+    "log-loss lead to almost the same weights on these features. A plain RBF kernel on the raw space is clearly "
+    "weaker, because it weighs every feature equally and cannot form the sharp per-feature shapes. The sum of the "
+    "two kernels is better than either, and learning the feature weights of the RBF block adds more: NCA "
+    "concentrates the distance on the columns that decide which neighbours share a label."
+))
 cells.append(md("## Model Evaluation\n\nThis part compares the validation results of all models."))
 cells.append(code(
     "table = pd.DataFrame({k: {m: v[m] for m in ('auc', 'acc', 'f1')} for k, v in results.items()}).T.sort_values('auc', ascending=False)\n"
     "display(table.round(4))\n"
     "\n"
     "fig, ax = plt.subplots(figsize=(8, 5))\n"
-    "for name in ['LR ElasticNet (alpha 3e-3, 5% L1)', 'C4.5 cf=0.5 leaf=5', 'NB categorical (10 bins)']:\n"
+    "for name in ['SVM submitted kernel (+ RBF on the map)', 'LR ElasticNet (alpha 3e-3, 5% L1)', 'KNN k=15, NCA feature weights',\n"
+    "             'C4.5 cf=0.5 leaf=5', 'NB categorical (10 bins)']:\n"
     "    fpr, tpr, _ = roc_curve(y_va, results[name]['proba'])\n"
     "    ax.plot(fpr, tpr, label=f\"{name} (AUC {results[name]['auc']:.4f})\")\n"
     "ax.plot([0, 1], [0, 1], color=CFG.REFERENCE, ls='--')\n"
@@ -660,16 +726,21 @@ cells.append(md(
 cells.append(code(
     "def fp_for(cfg):\n"
     "    def fp(dtr, ytr, dfs):\n"
-    "        prep = ClsPrep(**cfg['prep']).fit(dtr, ytr)\n"
-    "        m = LogisticRegressionGD(**cfg['model']).fit(prep.transform(dtr), ytr)\n"
-    "        return [m.predict_proba(prep.transform(d))[:, 1] for d in dfs]\n"
+    "        _, blocks, Xtr_, Xs = svc_matrices(cfg, dtr, ytr, dfs)\n"
+    "        m = SVC(C=cfg['C'], blocks=blocks, dtype=np.float32).fit(Xtr_, ytr)\n"
+    "        return [m.predict_proba(X_)[:, 1] for X_ in Xs]\n"
     "    return fp\n"
     "\n"
     "X_all = train_df.drop(columns='target')\n"
-    "cv_live = {name: repeated_cv('cls', X_all, y_all, fp_for(FINAL[name])) for name in ('classification_1', 'classification_2')}\n"
-    "d, se = paired(cv_live['classification_2'], cv_live['classification_1'])\n"
+    "# the NCA kernel needs about 2 GB per worker: at most 6 folds run at the same time\n"
+    "cv_live = {name: repeated_cv('cls', X_all, y_all, fp_for(FINAL[name]), n_jobs=min(6, os.cpu_count()))\n"
+    "           for name in ('classification_1', 'classification_2')}\n"
     "display(pd.DataFrame(cv_live).T[['cv', 'std', 'rep_std', 'train', 'gap']].round(5))\n"
-    "print(f'paired difference (1 - 2): {d:+.5f} +/- {se:.5f} (2 SE)')"
+    "d, se = paired(cv_live['classification_2'], cv_live['classification_1'])\n"
+    "print(f'paired difference (1 - 2): {d:+.5f} +/- {se:.5f} (2 SE)')\n"
+    "for name in cv_live:\n"
+    "    d, se = paired(dict(folds=LOG.loc['r4_pb_en', 'folds']), cv_live[name])\n"
+    "    print(f'{name} vs round 4 submission 1 (Logistic Regression, same 15 folds): {d:+.5f} +/- {se:.5f} (2 SE)')"
 ))
 cells.append(code(
     "hist = LOG[['hypothesis', 'cv', 'std', 'gap']].sort_values('cv', ascending=False)\n"
@@ -681,25 +752,30 @@ cells.append(code(
     "order = LOG.reset_index()\n"
     "ax.plot(order.index, order['cv'], 'o', color=CFG.REFERENCE, ms=4, label='experiment')\n"
     "ax.plot(order.index, order['cv'].cummax(), color=CFG.SCRATCH, label='best so far')\n"
-    "ax.set_ylim(0.94, 0.99); ax.set_xlabel('experiment (chronological)'); ax.set_ylabel('repeated 5-fold CV AUC')\n"
+    "ax.set_ylim(0.94, 0.995); ax.set_xlabel('experiment (chronological)'); ax.set_ylabel('repeated 5-fold CV AUC')\n"
     "ax.set_title('Classification search trajectory'); ax.legend()\n"
     "fig.tight_layout(); fig.savefig(CFG.FIG_DIR / 'search_trajectory.png'); plt.show()"
 ))
 cells.append(md(
     "#### Insights\n\n"
-    "> The first submission adds a second score-test stage to the round 3 model: 200 varying-coefficient products "
-    "(a thermometer bit of one feature times another standardized feature), with both stages ranked on the "
-    "residuals of a smoother base model (alpha 5e-3), and it is fitted with an elastic net with 5% L1. It gains "
-    "0.0006 AUC over the round 3 submission 1 and 0.0008 over the round 3 submission 2, both more than two paired "
-    "standard errors, with a fold standard deviation of 0.0011. The elastic net and the pure L2 fit of the same "
-    "features have the same CV (0.99056 and 0.99053); the elastic net is chosen because its train-validation gap is "
-    "smaller (0.0062 against 0.0068) and it sets about a quarter of the weights to zero. The second submission keeps "
-    "the features but uses median imputation and L2. It is 0.0002 lower in paired folds, still confirmed better than "
-    "both round 3 files, and it hedges both the imputation regressions and the penalty. With gaps of 0.0062 and "
-    "0.0068, a large public-private swing is not expected.\n\n"
-    "> The search stopped when ten experiments in a row (alpha, best cut per column pair, elastic net strength, "
-    "300 products, 45 first-stage pairs, median imputation, 48 bins, base-model alpha) failed to beat the best run "
-    "by more than two paired standard errors."
+    "> Rounds 1 to 4 built the Logistic Regression feature map (0.99056 for the round 4 submission 1). Round 5 keeps "
+    "that map as the linear block of an SVM kernel and adds an RBF block on the raw features. A plain RBF SVM is "
+    "weaker than Logistic Regression (about 0.988), and a linear SVM on the map matches it (0.990), but the sum of "
+    "the two kernels gains about 0.0011 AUC over the round 4 submission (more than three paired standard errors): "
+    "the out-of-fold residuals of the round 4 model are correlated between close rows, and a short-range RBF term "
+    "(gamma 0.06, weight 200) can follow that, while the linear block keeps the smooth per-feature shapes. Learning "
+    "the RBF feature weights with NCA on the training rows adds about 0.0006 more, and learning them on more "
+    "training rows helps further. A third, short-range RBF block on the feature map itself adds about 0.0001 more, and a fourth, "
+    "Laplacian block on the NCA metric about 0.0002 more. AGOP feature weights (Recursive Feature Machine) instead "
+    "of NCA, a degree-2 polynomial kernel on the thermometer map, and a full NCA projection did not help. "
+    "Kernel-target alignment as the learning criterion was worse, because it moves the weight to the few features "
+    "that the linear block already covers. Removing training rows that look mislabeled (edited nearest neighbour), "
+    "a ramp loss, a full NCA projection, feature-group kernels, and a squared hinge did not help. The second "
+    "submission is the SVM with the linear and isotropic RBF blocks only, a hedge in case the learned metric "
+    "transfers worse to test.\n\n"
+    "> The search stopped when eleven experiments in a row after the best run (weight and bandwidth of the "
+    "Laplacian and RBF blocks, a degree-2 polynomial block on the map, and C) "
+    "failed to beat it by more than two paired standard errors."
 ))
 
 # ---------------------------------------------------------------------------
@@ -721,6 +797,16 @@ cells.append(code(
     "sk['LR ElasticNet (alpha 3e-3, 5% L1)'] = LogisticRegression(penalty='elasticnet', l1_ratio=0.05, C=1 / (3e-3 * n), solver='saga', max_iter=5000, random_state=CFG.SEED).fit(Ltr, y_tr).predict_proba(Lva)[:, 1]\n"
     "sk['NB categorical (10 bins)'] = CategoricalNB(alpha=1.0, min_categories=11).fit(np.nan_to_num(Ntr, nan=0).astype(int), y_tr).predict_proba(np.nan_to_num(Nva, nan=0).astype(int))[:, 1]\n"
     "sk['NB Gaussian (log1p)'] = GaussianNB().fit(np.nan_to_num(gprep.transform(X_tr), nan=0), y_tr).predict_proba(np.nan_to_num(gprep.transform(X_va), nan=0))[:, 1]\n"
+    "# SVC with the same kernel and C: the combined kernel is passed as a precomputed matrix (sigmoid of the decision\n"
+    "# value, so p >= 0.5 is the SVM decision rule)\n"
+    "m_svm = svm_models['SVM submitted kernel (+ RBF on the map)']\n"
+    "K_tr, K_va = kernel(Str, Str, m_svm.blocks_), kernel(Sva, Str, m_svm.blocks_)\n"
+    "sk['SVM submitted kernel (+ RBF on the map)'] = 1 / (1 + np.exp(-SkSVC(C=0.01, kernel='precomputed').fit(K_tr, y_tr).decision_function(K_va)))\n"
+    "zc = nca_b['cols']\n"
+    "sk['SVM RBF kernel on z, C=10, gamma=0.003'] = 1 / (1 + np.exp(-SkSVC(C=10.0, kernel='rbf', gamma=0.003).fit(Str[:, zc], y_tr).decision_function(Sva[:, zc])))\n"
+    "sk['KNN k=15 (Euclidean, distance-weighted)'] = KNeighborsClassifier(15, weights='distance').fit(Ztr, y_tr).predict_proba(Zva)[:, 1]\n"
+    "w_k = knn_models['KNN k=15, NCA feature weights'].w_\n"
+    "sk['KNN k=15, NCA feature weights'] = KNeighborsClassifier(15, weights='distance').fit(Ztr * w_k, y_tr).predict_proba(Zva * w_k)[:, 1]\n"
     "\n"
     "comp = pd.DataFrame({name: {'scratch AUC': results[name]['auc'], 'sklearn AUC': roc_auc_score(y_va, p),\n"
     "                            'scratch acc': results[name]['acc'], 'sklearn acc': accuracy_score(y_va, p >= 0.5)}\n"
@@ -731,7 +817,7 @@ cells.append(code(
     "x = np.arange(len(comp))\n"
     "ax.bar(x - 0.2, comp['scratch AUC'], 0.4, color=CFG.SCRATCH, label='from scratch')\n"
     "ax.bar(x + 0.2, comp['sklearn AUC'], 0.4, color=CFG.SKLEARN, label='scikit-learn')\n"
-    "ax.set_xticks(x, comp.index, rotation=15, ha='right'); ax.set_ylim(0.85, 1.0); ax.set_ylabel('validation AUC')\n"
+    "ax.set_xticks(x, comp.index, rotation=25, ha='right'); ax.set_ylim(0.85, 1.0); ax.set_ylabel('validation AUC')\n"
     "ax.set_title('From scratch vs scikit-learn'); ax.legend()\n"
     "fig.tight_layout(); fig.savefig(CFG.FIG_DIR / 'comparison_sklearn_auc.png'); plt.show()"
 ))
@@ -740,6 +826,10 @@ cells.append(md(
     "> The Logistic Regression pairs agree to the fourth decimal because both minimize the same convex objective, "
     "which also confirms that our gradient descent converges. The Naive Bayes pairs differ only through missing "
     "values: ours drops a missing feature from the product, while scikit-learn needs them filled in.\n\n"
+    "> The SVM pairs agree closely: scikit-learn's `SVC` solves the same dual with the same kernel matrix and $C$ "
+    "(LIBSVM's SMO), so the remaining differences come from the stopping tolerance and, for our model, the Platt "
+    "sigmoid, which does not change the ranking. The KNN pairs give the same neighbours and votes, so the same "
+    "scores.\n\n"
     "> The two trees end close in AUC, but they get there differently. scikit-learn grows a CART-style tree with "
     "information gain and prunes by cost complexity, while ours uses gain ratio, the MDL threshold correction, "
     "fractional cases for missing values, and error-based pruning. On this split, our Laplace leaves give the better "
@@ -755,7 +845,8 @@ cells.append(md(
     "restored models predict exactly the same probabilities."
 ))
 cells.append(code(
-    "to_save = {'c45': (tree, Tva), 'logreg_l2': (lr_models['LR L2 (alpha 3e-3)'], Lva), 'naive_bayes': (nb_cat, Nva)}\n"
+    "to_save = {'c45': (tree, Tva), 'logreg_l2': (lr_models['LR L2 (alpha 3e-3)'], Lva), 'naive_bayes': (nb_cat, Nva),\n"
+    "           'svm_nca': (svm_models['SVM submitted kernel (+ RBF on the map)'], Sva), 'knn_nca': (knn_models['KNN k=15, NCA feature weights'], Zva)}\n"
     "for name, (model, Xcheck) in to_save.items():\n"
     "    path = CFG.MODEL_DIR / f'classification_{name}.pkl'\n"
     "    model.save(path)\n"
@@ -770,8 +861,8 @@ cells.append(code(
 cells.append(section("Kaggle Submission", "10"))
 cells.append(md(
     "The final pipeline and model are fitted on the original training set, and the test set is only transformed. "
-    "Each submission comes from one from-scratch Logistic Regression trained once on all 8,021 rows, with no "
-    "averaging over folds or seeds. The files contain the `id` and `target` columns, where `target` is the phishing "
+    "Each submission comes from one from-scratch SVM with one combined kernel, trained once on all 8,021 rows, with "
+    "no averaging over folds or seeds. The files contain the `id` and `target` columns, where `target` is the phishing "
     "probability, and they are validated against `sample_submission.csv`."
 ))
 cells.append(code(
@@ -779,12 +870,15 @@ cells.append(code(
     "final_models = {}\n"
     "for name in ('classification_1', 'classification_2'):\n"
     "    cfg = FINAL[name]\n"
-    "    prep = ClsPrep(**cfg['prep']).fit(X_full, y_full)\n"
-    "    model = LogisticRegressionGD(**cfg['model']).fit(prep.transform(X_full), y_full)\n"
-    "    proba = model.predict_proba(prep.transform(test_df))[:, 1]\n"
+    "    preps_f, blocks_f, X_fit, (X_test,) = svc_matrices(cfg, X_full, y_full, [test_df])\n"
+    "    model = SVC(C=cfg['C'], blocks=blocks_f, dtype=np.float32).fit(X_fit, y_full)\n"
+    "    proba = model.predict_proba(X_test)[:, 1]\n"
     "    path, digest = write(name, 'cls', proba, test_df, sample_df)\n"
-    "    final_models[name] = (prep, model, proba)\n"
+    "    final_models[name] = (preps_f, blocks_f, model, proba)\n"
     "    print(f'{path.name}: {len(proba)} rows, mean {proba.mean():.4f}, CV AUC {cv_live[name][\"cv\"]:.5f}, sha256 {digest[:16]}')\n"
+    "if CFG.ON_KAGGLE:\n"
+    "    # a notebook submission reads submission.csv from the output folder: submission 1\n"
+    "    (CFG.SUB_DIR / 'submission.csv').write_bytes((CFG.SUB_DIR / 'classification_1.csv').read_bytes())\n"
     "pd.read_csv(path, dtype={'id': str}).head()"
 ))
 
@@ -797,7 +891,7 @@ cells.append(md(
     "validation split, which features drive it, and whether the test set looks like the training data."
 ))
 cells.append(code(
-    "p_best = results['LR ElasticNet (alpha 3e-3, 5% L1)']['proba']\n"
+    "p_best = results['SVM submitted kernel (+ RBF on the map)']['proba']\n"
     "cm = confusion_matrix(y_va, p_best >= 0.5)\n"
     "fig, axes = plt.subplots(1, 2, figsize=(12, 5))\n"
     "axes[0].imshow(cm, cmap='Blues')\n"
@@ -808,7 +902,7 @@ cells.append(code(
     "axes[1].hist(p_best[y_va == 0], bins=40, alpha=.6, color=CFG.NEGATIVE, label='legitimate')\n"
     "axes[1].hist(p_best[y_va == 1], bins=40, alpha=.6, color=CFG.POSITIVE, label='phishing')\n"
     "axes[1].set_yscale('log'); axes[1].set_xlabel('predicted probability'); axes[1].set_title('Score distribution by class'); axes[1].legend()\n"
-    "fig.tight_layout(); fig.savefig(CFG.FIG_DIR / 'logreg_error_analysis.png'); plt.show()"
+    "fig.tight_layout(); fig.savefig(CFG.FIG_DIR / 'svm_error_analysis.png'); plt.show()"
 ))
 cells.append(code(
     "seg = pd.DataFrame({'y': y_va, 'p': p_best, 'indexed': X_va['indeks_google'].values,\n"
@@ -821,8 +915,10 @@ cells.append(code(
     "pd.DataFrame(rows).round(4)"
 ))
 cells.append(code(
-    "prep1, model1, proba1 = final_models['classification_1']\n"
-    "coef = pd.Series(model1.coef_, index=prep1.names_)\n"
+    "preps1, blocks1, model1, proba1 = final_models['classification_1']\n"
+    "prep1 = preps1['pb']\n"
+    "# weights of the linear block of the kernel: w = sum_i alpha_i y_i phi(x_i) over the support vectors\n"
+    "coef = pd.Series(model1.sv_[:, blocks1[0]['cols']].T @ model1.coef_, index=prep1.names_)\n"
     "split_w = coef[[n for n in prep1.names_ if n.startswith('indeks_google*')]].abs().sort_values(ascending=False).head(8)\n"
     "print('largest index-specific shape weights:'); print(split_w.round(3).to_string())\n"
     "\n"
@@ -834,13 +930,13 @@ cells.append(code(
     "    ax.step(edges, np.cumsum(thr), where='post', color=CFG.SCRATCH, label='indeks_google = 0')\n"
     "    ax.step(edges, np.cumsum(thr + thr_ix), where='post', color=CFG.REFERENCE, label='indeks_google = 1')\n"
     "    ax.legend()\n"
-    "    ax.set_title(f'Learned shape of {feat}'); ax.set_xlabel(f'{feat} (log1p scale)' if feat in prep1.log_cols_ else feat); ax.set_ylabel('contribution to log-odds')\n"
-    "fig.tight_layout(); fig.savefig(CFG.FIG_DIR / 'logreg_learned_shapes.png'); plt.show()"
+    "    ax.set_title(f'Learned shape of {feat}'); ax.set_xlabel(f'{feat} (log1p scale)' if feat in prep1.log_cols_ else feat); ax.set_ylabel('contribution to the decision value')\n"
+    "fig.tight_layout(); fig.savefig(CFG.FIG_DIR / 'svm_learned_shapes.png'); plt.show()"
 ))
 cells.append(code(
     "ks = quality['ks_train_vs_test'].sort_values(ascending=False).head(5)\n"
     "print('largest train/test KS shifts:', ks.round(4).to_dict())\n"
-    "test_p = final_models['classification_1'][2]\n"
+    "test_p = final_models['classification_1'][3]\n"
     "print(f'mean predicted probability: validation {p_best.mean():.4f}, test {test_p.mean():.4f}, train prior {y_all.mean():.4f}')\n"
     "print(f'share of confident predictions (p<0.05 or p>0.95): test {np.mean((test_p < 0.05) | (test_p > 0.95)):.3f}, validation {np.mean((p_best < 0.05) | (p_best > 0.95)):.3f}')"
 ))

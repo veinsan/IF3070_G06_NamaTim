@@ -18,10 +18,19 @@ def load():
 
 
 def make_fp(prep_cfg, kw, clip=True, rnd=False):
+    kw = dict(kw)
+    seg = kw.pop("sigma_seg", None)  # round 5: own rounding sigma for goalkeepers and rows without a position
+
+    def sig(d):
+        if seg is None:
+            return None
+        m = ((d["posisi_utama"] == "Kiper") | d["posisi_utama"].isna()).values
+        return np.where(m, seg, kw["round_sigma"])
+
     def fp(dtr, ytr, dfs):
         prep = RegPrep(**prep_cfg).fit(dtr, ytr)
         m = LinearRegressionGD(**kw).fit(prep.transform(dtr), ytr)
-        out = [m.predict(prep.transform(d)) for d in dfs]
+        out = [m.predict(prep.transform(d), round_sigma=sig(d)) for d in dfs]
         out = [np.clip(p, Y_MIN, Y_MAX) for p in out] if clip else out
         return [np.round(p) for p in out] if rnd else out
     return fp
@@ -72,6 +81,7 @@ Z0 = dict(PAT, money_zero_nan=True)  # round 4: zero money as missing
 TX = dict(Z0, thermo_x=(("potensi", "usia"), ("reaksi", "usia")))  # + the age slope varies with potential and reactions
 TXA = dict(TX, thermo_x=TX["thermo_x"] + (("usia", "potensi"), ("usia", "reaksi"), ("potensi", "reaksi"), ("reaksi", "potensi"),
                                          ("nilai_pasar", "usia"), ("gaji", "usia")))  # every real varying-coefficient pair
+L1R4 = dict(penalty="l1", alpha=2e-4, n_iter=20000, tol=1e-7)  # round 4 best penalty (r4_k4_l1_2e-4)
 TK4 = dict(TXA, thermo_x_k=4)  # + 4 pairs chosen by a score test inside the training fold
 
 GROUPS = {
@@ -381,6 +391,27 @@ GROUPS = {
          dict(penalty="l1", alpha=1e-4, n_iter=60000, tol=1e-9)),
         ("r3_final_reg_2", "round 3 submission 2: PGSTA, L2 1e-5, converged (n_iter 60000, tol 1e-9)", PGSTA,
          dict(penalty="l2", alpha=1e-5, n_iter=60000, tol=1e-9)),
+    ],
+    # round 5: the target is a rounded latent rating; predict E[round(f)], f ~ N(Xw + b, sigma^2) (eda5_errors.py)
+    "r5_link": [
+        (f"r5_link_s{s}", f"TK4 L1 2e-4 + rounded-mean prediction, sigma {s}", TK4, dict(L1R4, round_sigma=s))
+        for s in (0.2, 0.22)
+    ],
+    "r5_link_a": [
+        (f"r5_link_s0.22_l1_{a:g}", f"TK4 + rounded-mean sigma 0.22, L1 {a:g}", TK4, dict(L1R4, alpha=a, round_sigma=0.22))
+        for a in (1e-4, 3e-4)
+    ] + [("r5_link_s0.22_l2_1e-5", "TK4 + rounded-mean sigma 0.22, L2 1e-5 (penalty hedge)", TK4,
+          dict(penalty="l2", alpha=1e-5, n_iter=20000, tol=1e-7, round_sigma=0.22))],
+    # round 5 plateau runs on the segment-sigma link (r5_final_regression_1)
+    "r5_seg": [
+        (f"r5_seg_{nm}", hyp, cfg, dict(L1R4, round_sigma=0.21, sigma_seg=0.26, **kw))
+        for nm, hyp, cfg, kw in [
+            ("l1_3e-4", "segment-sigma link, L1 3e-4", TK4, dict(alpha=3e-4)),
+            ("l1_1.5e-4", "segment-sigma link, L1 1.5e-4", TK4, dict(alpha=1.5e-4)),
+            ("k6", "segment-sigma link, 6 score-test varying-coefficient pairs", dict(TK4, thermo_x_k=6), {}),
+            ("both", "segment-sigma link, own intercept for rows missing both money columns", dict(TK4, nan_both=True), {}),
+            ("bins20", "segment-sigma link, thermometer 20 bins", dict(TK4, thermo_bins=20), {}),
+        ]
     ],
 }
 

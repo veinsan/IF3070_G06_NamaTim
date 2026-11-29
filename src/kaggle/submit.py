@@ -1,4 +1,4 @@
-"""Write the four Kaggle submissions from the configurations chosen by local CV.
+"""Write the four Kaggle submissions from the configurations chosen by local CV (round 5).
 
 Run: python -m src.kaggle.submit
 Each model is one from-scratch model, fitted once on the full training set. Preprocessing is fitted on the
@@ -12,6 +12,7 @@ import pandas as pd
 from src.kaggle.cv import DATA, ROOT
 from src.kaggle.models import LinearRegressionGD, LogisticRegressionGD
 from src.kaggle.prep import ClsPrep, RegPrep
+from src.kaggle.svm import SVC
 
 OUT = ROOT / "output" / "submissions"
 Y_MIN, Y_MAX = 47, 91
@@ -53,15 +54,54 @@ CLS_PAIRS = dict(CLS_PREP, pairs_score=30, block_scale={"pair": 0.35})
 CLS_POOL = dict(CLS_PAIRS, impute="pattern", pairs_alpha=5e-3, pairs2_pool="thr", pairs2_k=200,
                 block_scale={"pair": 0.35, "pair2": 0.35})
 
+# round 5: one soft-margin SVM (SMO) with one combined kernel K = K_lin(round 4 map) + w K_rbf(raw z space). The
+# linear block is the round 4 Logistic Regression feature map; the RBF block on the log / imputed / z-scored raw
+# columns adds a local correction (rows close in feature space share the label beyond the per-feature model).
+# Submission 1 learns the relative feature weights of the RBF block with diagonal NCA on the training rows.
+RBF_ISO = dict(kind="rbf", gamma=0.06, weight=200.0, sel="raw")
+# NCA is learned on every training row (n_sub larger than the data; r5_nca60_suball), RBF weight 300 (r5_p_w300),
+# bandwidth 0.05 (r5_q_g0.05)
+RBF_NCA = dict(kind="ard", gamma=0.05, weight=300.0, sel="raw", learn="nca", norm=True, learn_kw=dict(n_iter=60, n_sub=10 ** 6))
+# round 5b: a third block, an RBF on the round 4 feature map itself (closeness in thermometer / quantile space)
+RBF_PB = dict(kind="rbf", gamma=0.004, weight=100.0)
+# round 5e: a weighted Laplacian (L1) block on the same NCA metric (square roots of the NCA weights, mean 0.05) (r5e_lap_w300)
+LAP_NCA = dict(kind="lap", gamma=0.05, weight=300.0, sel="raw", learn="nca", norm=True, learn_kw=dict(n_iter=60, n_sub=10 ** 6))
+CLS_SVM = dict(model="svc", preps={"pb": CLS_POOL, "z": dict(impute="pattern")}, C=0.01)
+
 FINAL = {
-    # round 4 submission 1: elastic net with 5% L1 (same CV as L2, smaller gap, sparser weights) (r4_pb_en)
-    "classification_1": dict(prep=CLS_POOL, model=dict(penalty="elasticnet", alpha=3e-3, l1_ratio=0.05, n_iter=20000)),
-    # round 4 submission 2: the same features with median imputation and L2, the imputation hedge (r4_pb_med)
-    "classification_2": dict(prep=dict(CLS_POOL, impute="median"), model=dict(penalty="l2", alpha=3e-3, n_iter=20000)),
-    # round 4: L1 2e-4 (the larger matrix needs twice the L1 of round 3)
-    "regression_1": dict(prep=REG_PREP, model=dict(penalty="l1", alpha=2e-4, n_iter=60000, tol=1e-9)),
-    "regression_2": dict(prep=REG_PREP, model=dict(penalty="l2", alpha=1e-5, n_iter=60000, tol=1e-9)),
+    # round 5 submission 1: combined kernel with NCA feature weights in the RBF block (r5_nca60_suball, r5_p_w300,
+    # r5_q_g0.05) plus an RBF block on the round 4 map (r5c_pb_g0.004_w100) and an NCA-Laplacian block (r5e_lap_w300)
+    "classification_1": dict(CLS_SVM, blocks=[("pb", dict(kind="linear")), ("z", RBF_NCA), ("pb", RBF_PB), ("z", LAP_NCA)]),
+    # round 5 submission 2: the same SVM with an isotropic RBF block, the kernel-learning hedge (r5_mix_C0.01_w200_g0.06)
+    "classification_2": dict(CLS_SVM, blocks=[("pb", dict(kind="linear")), ("z", RBF_ISO)]),
+    # round 5: round 4 models with the rounded-mean prediction E[round(f)], f ~ N(Xw + b, sigma^2): sigma 0.21, and
+    # 0.26 for goalkeepers and rows without a position, where the latent rating is predicted less precisely
+    # round 5b: the integer support is cut by potensi (at most potensi + 1; within potensi +- 1 from age 29)
+    "regression_1": dict(prep=REG_PREP, model=dict(penalty="l1", alpha=2e-4, n_iter=60000, tol=1e-9, round_sigma=0.21),
+                         sigma_seg=0.26, support=dict(age=29, eps=0.06)),
+    "regression_2": dict(prep=REG_PREP, model=dict(penalty="l2", alpha=1e-5, n_iter=60000, tol=1e-9, round_sigma=0.21),
+                         sigma_seg=0.26, support=dict(age=29, eps=0.06)),
 }
+
+
+def support_rows(cfg, df):
+    """Known range of the integer rating (round 5b, eda5_visual.py): the rating is at most potensi + 1 (99.9% of the
+    training rows), and from age `age` on it is within potensi +- 1 (96 to 100% per age). Integers outside keep a
+    share eps of their probability, so the rare exceptions do not get a hard zero."""
+    sup = cfg.get("support")
+    if not sup:
+        return None
+    pot, old = df["potensi"].values.astype(float), df["usia"].values >= sup["age"]
+    return np.where(old, pot - 1, -np.inf), pot + 1, sup["eps"]
+
+
+def sigma_rows(cfg, df):
+    """Per-row sigma of the rounded-mean prediction: sigma_seg for goalkeepers and rows with a missing position."""
+    s0 = cfg["model"].get("round_sigma")
+    if s0 is None or "sigma_seg" not in cfg:
+        return s0
+    seg = (df["posisi_utama"] == "Kiper") | df["posisi_utama"].isna()
+    return np.where(seg.values, cfg["sigma_seg"], s0)
 
 
 def read(task):
@@ -71,14 +111,36 @@ def read(task):
     return tr.drop(columns=["target"]), tr["target"].values, te, ss
 
 
+def svc_matrices(cfg, tr, y, others):
+    """Fit every ClsPrep of an SVM config on tr, stack the transformed blocks, and give each kernel block its columns
+    ('sel' keeps one ClsPrep column kind, for example 'raw'). Returns (preps, blocks, X_tr, [X_other...])."""
+    preps = {k: ClsPrep(**p).fit(tr, y) for k, p in cfg["preps"].items()}
+    keys = list(dict.fromkeys(k for k, _ in cfg["blocks"]))
+    mats = [np.hstack([preps[k].transform(d) for k in keys]) for d in [tr, *others]]
+    offs, o = {}, 0
+    for k in keys:  # kinds_ (block of every column) is set by transform()
+        offs[k] = np.arange(o, o + len(preps[k].kinds_)); o += len(preps[k].kinds_)
+    blocks = []
+    for k, b in cfg["blocks"]:
+        b = dict(b)
+        sel = b.pop("sel", None)
+        blocks.append(dict(b, cols=offs[k] if sel is None else offs[k][np.array(preps[k].kinds_) == sel]))
+    return preps, blocks, mats[0], mats[1:]
+
+
 def fit_predict(task, cfg, tr, y, te):
+    if task == "cls" and cfg.get("model") == "svc":
+        _, blocks, Xtr, (Xte,) = svc_matrices(cfg, tr, y, [te])
+        model = SVC(C=cfg["C"], blocks=blocks, dtype=np.float32).fit(Xtr, y)
+        return model, model.predict_proba(Xte)[:, 1]
     if task == "cls":
         prep = ClsPrep(**cfg["prep"]).fit(tr, y)
         model = LogisticRegressionGD(**cfg["model"]).fit(prep.transform(tr), y)
         return model, model.predict_proba(prep.transform(te))[:, 1]
     prep = RegPrep(**cfg["prep"]).fit(tr, y)
     model = LinearRegressionGD(**cfg["model"]).fit(prep.transform(tr), y.astype(float))
-    return model, np.clip(model.predict(prep.transform(te)), Y_MIN, Y_MAX)
+    return model, np.clip(model.predict(prep.transform(te), round_sigma=sigma_rows(cfg, te), support=support_rows(cfg, te)),
+                          Y_MIN, Y_MAX)
 
 
 def validate(sub, ss, task):
