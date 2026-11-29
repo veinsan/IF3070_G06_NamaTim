@@ -1,0 +1,17 @@
+{
+  "id": "riantamaputra/if3070-g06-namatim-phishing-classification",
+  "title": "IF3070 G06 NamaTim Phishing Classification",
+  "code_file": "kaggle_classification.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_tpu": false,
+  "enable_internet": false,
+  "dataset_sources": [],
+  "competition_sources": [
+    "t2-if3070-c-2026-2027"
+  ],
+  "kernel_sources": [],
+  "model_sources": []
+}
