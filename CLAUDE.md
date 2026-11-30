@@ -31,11 +31,12 @@ A group assignment for IF3070 Dasar Inteligensi Artifisial: supervised learning 
 ## Project Structure
 
 ```text
-src/models/        # from-scratch models, NumPy only
+src/kaggle/        # Kaggle pipeline, validation, and from-scratch models: the team's base since 2026-11-29
+src/models/        # from-scratch models, NumPy only, ported from src/kaggle/ by each owner
 src/viz/           # bonus visualizations
 src/preprocessing.py, src/validation.py   # data pipeline and validation
 src/experiments/   # one working notebook per owner
-src/notebook_classification.ipynb, src/notebook_regression.ipynb  # final notebooks, assembled by Riantama only
+src/notebook_classification.ipynb, src/notebook_regression.ipynb  # final notebooks: created by Riantama, each owner edits only their own section
 tests/             # one test file per model
 output/            # run results
 data/              # Kaggle files, git-ignored (t2-if3070-c-2026-2027/, t2-if3070-r-2026-2027/)
@@ -43,7 +44,7 @@ docs/              # project documents and the report PDF
 skill/             # local agent skills, git-ignored
 ```
 
-Most of this does not exist yet. `docs/ARCHITECTURE.md` describes the plan.
+`src/kaggle/` exists; `src/models/` and the two final notebooks are built from it (working model in `docs/TEAM.md`). `docs/ARCHITECTURE.md` describes the plan.
 
 ## Code Conventions
 
@@ -71,8 +72,8 @@ Most of this does not exist yet. `docs/ARCHITECTURE.md` describes the plan.
 ## Do Not
 
 - Do not use scikit-learn or any machine learning library inside `src/models/`.
-- Do not probe the leaderboard, pseudo-label, use semi-supervised methods, blend, or ensemble.
-- Do not fit preprocessing on test data or combine training and test data.
+- Do not ensemble or blend separately trained models (the spec says no ensemble), and keep every model from scratch.
+- Only the spec and the Kaggle rules bind. Anything they do not mention is assumed allowed; record each assumption in `docs/CONSTRAINT.md` section 6.
 - Do not add a library outside the Q-04 list in `docs/CONSTRAINT.md` section 6 without asking.
 - Do not edit the final notebooks or another owner's files unless the user asks.
 - Do not commit files from `data/`.

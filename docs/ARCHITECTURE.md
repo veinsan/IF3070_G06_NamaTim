@@ -1,8 +1,8 @@
 # ARCHITECTURE — Tugas Besar 2 IF3070
 
-> **Last updated** 2026-11-28 · Scope comes from `PRD.md`. Status lives in `TODO.md`. Rules live in `CONSTRAINT.md`.
+> **Last updated** 2026-11-29 · Scope comes from `PRD.md`. Status lives in `TODO.md`. Rules live in `CONSTRAINT.md`.
 
-Nothing is implemented yet. Everything below is the planned system.
+`src/kaggle/` holds the Kaggle implementation (data pipeline, validation, every from-scratch model), the team's base since 2026-11-29 (A-7). `src/models/` and the two final notebooks are still to be built from it; everything else below is the planned system.
 
 ## Technical Stack
 
@@ -93,8 +93,9 @@ class <Model>:
 | A-1 | DTL uses C4.5 | CART: mirrors scikit-learn but its null handling must be designed from nothing. ID3: categorical only, so it needs extensions anyway. | C4.5 matches the lecture videos on continuous attributes, missing values, gain ratio, and overfitting. The spec asks to follow the lectures first. |
 | A-2 | Logistic Regression for the spec's "LogReg or KNN" choice, and KNN built as well | Logistic Regression only (the 2026-11-13 decision). | The 2-point video bonus exists only for Logistic Regression. Since 2026-11-28 every algorithm in the references is in scope (A-6), so KNN is added. |
 | A-3 | Riantama owns the data pipeline and both Kaggle competitions | Kaggle only, with the pipeline split among four members. | Pipeline quality drives the Kaggle score, and this keeps the other four packages equal. |
-| A-4 | One person assembles the two final notebooks, one per task (Q-07) | Everyone edits one notebook. | `.ipynb` files merge badly. Owners hand over importable code and a working notebook in `src/experiments/`. |
+| A-4 | Riantama creates the two final notebooks, one per task (Q-07); since 2026-11-29 each owner then edits only their own section | One person assembles everything; everyone edits freely. | `.ipynb` files merge badly, so the notebooks take one pull request at a time and each owner touches only their own cells (`WORKFLOW.md`). |
 | A-6 | SVM and KNN from scratch, owned by Riantama | Stay with the algorithms named in the spec description. | An assistant said on 2026-11-28 that SVM from scratch is expected because it is in the references (Q-10). Both models also widen the Kaggle model search. |
+| A-7 | `src/kaggle/` is the base for every algorithm (2026-11-29) | Each owner writes their algorithm from nothing. | The Kaggle code already implements every algorithm with tests and save/load, so owners port it to `src/models/`, add what the course version needs, and spend the time on bonuses and the report. |
 | A-5 | `main` and short-lived feature branches, no `dev` (changed 2026-11-28) | `main`, `dev`, and feature branches created up front. | Branches created early fell behind `main`, and `dev` added a merge step without adding safety. Each member creates a branch from the latest `main` when a task starts and opens a pull request into `main` with one approval. Details in `WORKFLOW.md`. |
 
 ## Implementation Plan
