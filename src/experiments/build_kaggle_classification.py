@@ -18,7 +18,7 @@ cells.append(md(
     "from scratch with NumPy.*"
 ))
 cells.append(md(TEAM))
-cells.append(md(TOC))
+cells.append(md(TOC + "12. [**Domain similarity experiments**](#12)\n"))
 
 # ---------------------------------------------------------------------------
 # 1 Introduction
@@ -957,4 +957,7 @@ cells.append(md(
     "the private leaderboard is therefore ordinary sampling noise (AUC fold std about 0.0011) rather than distribution shift."
 ))
 
+from notebook_followup import classification_followup
+
+cells += classification_followup()
 write_notebook(cells, OUT)
