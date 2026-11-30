@@ -1,7 +1,7 @@
 """Builder for kaggle_regression.ipynb. Run: python src/experiments/build_kaggle_regression.py"""
 from pathlib import Path
 
-from nbtools import HR, TEAM, TOC, code, library_cells, log_cell, md, section, settings_code, write_notebook
+from nbtools import HR, TEAM, TOC, code, inline, library_cells, log_cell, md, section, settings_code, write_notebook
 
 RESULTS = Path(__file__).resolve().parents[2] / "output" / "experiments" / "regression_results.jsonl"
 
@@ -18,7 +18,7 @@ cells.append(md(
     "trained with gradient descent.*"
 ))
 cells.append(md(TEAM))
-cells.append(md(TOC))
+cells.append(md(TOC + "12. [**Market experiment results**](#12)\n"))
 
 # ---------------------------------------------------------------------------
 # 1 Introduction
@@ -36,7 +36,7 @@ cells.append(md(
     "## Aim\n\n"
     "Build one from-scratch Linear Regression, trained with gradient descent on standardized features with L1 or L2 "
     "regularization (bias not regularized), that predicts the overall rating. Settings are chosen with local "
-    "cross-validation only, and two reproducible submissions come from two different configurations."
+    "cross-validation. Section 10 reproduces the two baselines and the market-weighted submission."
 ))
 cells.append(md(
     "## Metric\n\n"
@@ -784,7 +784,7 @@ cells.append(code(
 cells.append(section("Kaggle Submission", "10"))
 cells.append(md(
     "The final pipeline and model are fitted on the original training set, and the test set is only transformed. "
-    "Each submission comes from one from-scratch Linear Regression trained once on all 12,883 players, with no "
+    "The two baseline submissions each come from one from-scratch Linear Regression trained once on all 12,883 players, with no "
     "averaging over folds or seeds. Predictions are clipped to [47, 91], and the files are validated against "
     "`sample_submission.csv`."
 ))
@@ -804,6 +804,30 @@ cells.append(code(
     "    # a notebook submission reads submission.csv from the output folder: submission 1\n"
     "    (CFG.SUB_DIR / 'submission.csv').write_bytes((CFG.SUB_DIR / 'regression_1.csv').read_bytes())\n"
     "pd.read_csv(path, dtype={'id': str}).head()"
+))
+
+cells.append(md(
+    "## Market-weighted submission\n\n"
+    "This variant fits the latent L1 regression on the full training set. For each test player it "
+    "considers seven nearby integer ratings. For each candidate it finds 100 training players "
+    "with similar age, position group, rating and potential gap using SciPy's cKDTree. Their market "
+    "values and release clauses weight the candidate ratings before taking the weighted mean. "
+    "A missing or nonpositive price contributes a neutral weight. The exploratory mean RMSE "
+    "across 15 validation folds was 0.30461. The same folds informed the choice of settings."
+))
+cells.append(code(inline("audit_reg_market", ["PRICE_GROUP", "price_likelihood"])))
+cells.append(code(inline("submit_reg_market", ["market_predictions"])))
+cells.append(code(
+    "from threadpoolctl import threadpool_limits\n"
+    "with threadpool_limits(limits=1, user_api='blas'):\n"
+    "    market_pred = market_predictions(train_df.drop(columns='target'), train_df.target.to_numpy(), test_df)\n"
+    "market_path, market_hash = write('regression_market_experimental', 'reg', market_pred, test_df, sample_df)\n"
+    "market_csv = pd.read_csv(market_path, dtype={'id': str})\n"
+    "validate(market_csv, sample_df, 'reg')\n"
+    "assert market_csv.id.equals(sample_df.id)\n"
+    "if CFG.ON_KAGGLE:\n"
+    "    (CFG.SUB_DIR / 'submission.csv').write_bytes(market_path.read_bytes())\n"
+    "print(market_path.name, len(market_csv), market_hash)"
 ))
 
 # ---------------------------------------------------------------------------
@@ -849,4 +873,7 @@ cells.append(md(
     "should stay close to the cross-validation estimate of about 0.377."
 ))
 
+from notebook_followup import regression_followup
+
+cells += regression_followup()
 write_notebook(cells, OUT)

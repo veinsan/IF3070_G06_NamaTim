@@ -1,6 +1,6 @@
 # TEAM — G06 NamaTim
 
-> **Last updated** 2026-11-28 · Task details are in `ARCHITECTURE.md`. Status is in `TODO.md`. Branches are in `WORKFLOW.md`.
+> **Last updated** 2026-11-29 · Task details are in `ARCHITECTURE.md`. Status is in `TODO.md`. Branches are in `WORKFLOW.md`.
 
 ## Members
 
@@ -13,6 +13,23 @@
 | Riantama Putra | 18224061 | Data pipeline, Kaggle, notebook integration, SVM, KNN |
 
 The four algorithm packages carry the same effort. The names were assigned in NIM order, so two members can swap whole packages if both agree. Record the swap here and in `TODO.md`.
+
+## Working Model (since 2026-11-29)
+
+Riantama's Kaggle code in `src/kaggle/` is the team's base, and everyone models from it.
+
+1. Riantama first builds the two final notebooks, `src/notebook_classification.ipynb` and `src/notebook_regression.ipynb`, from the Kaggle notebooks (`src/experiments/kaggle_classification.ipynb`, `kaggle_regression.ipynb`) with everything that is already finished. These two notebooks are the team's reference: the same data loading, preparation, validation split, and section order for every algorithm.
+2. Each owner then ports their algorithm from `src/kaggle/` into `src/models/` with the interface in `ARCHITECTURE.md`, adds what the course version needs and the Kaggle version lacks, and fills their own section of the final notebooks, their bonuses, and their report section.
+3. Every owner must be able to explain every line of their ported code at the demo (`CONSTRAINT.md` section 5).
+
+| Package | Already in `src/kaggle/` | Left for the owner |
+| --- | --- | --- |
+| C4.5 (Mishael) | `C45Tree` in `models.py`: gain ratio with the average-gain rule, binary numeric thresholds with the MDL correction, one branch per categorical value, fractional cases for missing values at fit and predict time, pessimistic pruning, Laplace leaves, save/load; scikit-learn comparison in the Kaggle notebook | Port to `src/models/`, check every rule against lectures [8] to [13] (for example an empty branch becomes a leaf with the parent's majority class), T-05 tree image, R-02 |
+| Logistic Regression (Irghi) | `LogisticRegressionGD`: L1 (proximal step), L2, Elastic Net, unpenalized bias, batch and mini-batch gradient descent with Nesterov momentum (FISTA) and adaptive restart, save/load; scikit-learn comparison | Port; add the lecture version [16] (stochastic gradient ascent over rows shuffled with a fixed seed, class 1 when p >= 0.5); L-04 video; L-05 optimizer (the cited Nesterov/FISTA step is a candidate); R-03, X-02 |
+| Naive Bayes (Levina) | `NaiveBayes`: Gaussian (cited) and Laplace-smoothed categorical likelihoods in log space, a missing value drops out of the product, save/load; scikit-learn comparison | Port; check the counts and Laplace smoothing against lecture [5]; B-03 graph, B-04 optimizer, C-01 cost-sensitive, R-04, R-06 |
+| Linear Regression (Tiara) | `LinearRegressionGD`: batch and mini-batch gradient descent with Nesterov momentum, L1 (proximal step) and L2, unpenalized bias, normal-equation comparator, save/load; comparison with `LinearRegression`, `Ridge`, `Lasso` and plots in the regression notebook | Port; G-05 optimizer (the cited Nesterov/FISTA step is a candidate); R-05, X-03, X-04 |
+| SVM and KNN (Riantama) | `svm.py` (SMO, linear / polynomial / RBF and learned kernels, Platt scaling), `knn.py` (KNN with learned feature weights, regression tree); comparisons in the Kaggle notebook | Port to `src/models/`, R-07 |
+| Data pipeline (Riantama) | `prep.py`, `cv.py`, `eda.py`, `eda5_*.py`, `foldcache.py` | Nothing: the final notebooks reuse them |
 
 ## Division of Work
 
@@ -100,4 +117,5 @@ Bonus owned: optimizer (2 points).
 
 - If a task turns out much larger than its estimate, the owner says so in the group chat and the team moves a chore task (X or R) to rebalance. Algorithm cores stay with their owner.
 - Riantama took SVM and KNN on 2026-11-28 (19 points). The four other packages stay at 21 points each.
+- Since 2026-11-29 the algorithm cores start from the Kaggle base, so the core work of the other packages is smaller. The points stay as planned; the team rebalances in the group chat if one package ends up much lighter.
 - Questions to the assistants go on the Teams assignment post, never in private messages.

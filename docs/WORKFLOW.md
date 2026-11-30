@@ -1,6 +1,6 @@
 # WORKFLOW — How We Work
 
-> **Last updated** 2026-11-28 · Read with `CLAUDE.md`, `TODO.md`, and `CONSTRAINT.md`.
+> **Last updated** 2026-11-29 · Read with `CLAUDE.md`, `TODO.md`, and `CONSTRAINT.md`.
 
 ## Working Rules for the Coding Agent
 
@@ -9,6 +9,13 @@
 - **Verify completion.** Check the task's completion criteria in `ARCHITECTURE.md`. Run `pytest` for model changes and "Restart and run all" for notebook changes. Record what was checked in `TODO.md` and say plainly which checks are still pending.
 - **Hand off Git commands.** The user stages, commits, and pushes. After a change, summarize it and give `git add -- <changed-files>`, `git diff --cached`, `git commit -m "<message>"`, and `git push origin <branch>`.
 - **Keep the documents current.** When a decision changes, update the document that owns it (`PRD.md` for scope, `ARCHITECTURE.md` for the plan, `TEAM.md` for ownership) and the affected rows in `TODO.md`.
+
+## Final Notebooks (since 2026-11-29)
+
+- Riantama creates `src/notebook_classification.ipynb` and `src/notebook_regression.ipynb` first, from the Kaggle notebooks. From then on they are edited by hand; the Kaggle builder scripts are never run on them.
+- Each owner edits only the cells of their own section, on their own branch.
+- `.ipynb` files merge badly, so the notebooks take one pull request at a time: update the branch from `main` right before opening the pull request, run "Restart and run all", and wait for the previous notebook pull request to merge.
+- Code goes in `src/models/` (ported from `src/kaggle/`) and is imported by the notebook, so the notebook cells stay short.
 
 ## Team Flow
 

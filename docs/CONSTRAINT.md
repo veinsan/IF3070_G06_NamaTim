@@ -1,32 +1,31 @@
 # CONSTRAINT — Rules That Cannot Be Broken
 
-> **Last updated** 2026-11-28 · Applies to every team member and to the coding agent. Numbers [1] to [26] refer to the reference list in the spec (`docs/Spesifikasi Tugas Besar 2 ... .md`), which links to each slide deck, video, and article.
+> **Last updated** 2026-11-29 · Applies to every team member and to the coding agent. Numbers [1] to [26] refer to the reference list in the spec (`docs/Spesifikasi Tugas Besar 2 ... .md`), which links to each slide deck, video, and article.
 
-Breaking a rule in sections 1 to 4 can void the Kaggle bonus, zero the Kaggle Submission score, or fail the whole group (grade E for plagiarism). When a rule here and a clever idea disagree, the rule wins. When a rule here and the spec disagree, the spec wins and this file gets fixed.
+**How the rules are read (decision 2026-11-29).** Only what is written in the spec and on the two Kaggle competition pages binds the team. Anything they do not mention is assumed allowed, and each such assumption is recorded in section 6. Items marked *(team practice)* are habits the team keeps for result quality, not prohibitions. Breaking a written rule can void the Kaggle bonus, zero the Kaggle Submission score, or fail the whole group (grade E for plagiarism). When this file and the spec disagree, the spec wins and this file gets fixed.
 
 ## 1. Competition Integrity
 
 These apply to both Kaggle competitions and to every model that produces a submission.
 
-| Prohibited | What it means here |
-| --- | --- |
-| **Leaderboard probing** | No submission crafted to learn test labels, the public/private split, or the metric's behavior. No tuning against the leaderboard score. Model and hyperparameter choices come from local validation only. |
-| **Pseudo-labeling** | No training on test rows labeled by a model's own predictions. |
-| **Semi-supervised learning** | No use of test features during training in any form, including clustering, self-training, or fitting preprocessing statistics on test data. |
-| **Blending** | No combining of predictions from several models, including weighted averages and rank averages. |
-| **Ensembling** | No voting, bagging, boosting, stacking, random forests, or averaging across seeds or folds. |
+| Written rule | Source | What it means here |
+| --- | --- | --- |
+| **From scratch, no ensemble** | Spec, Kaggle bonus ("from scratch (tanpa ensemble)") | Each submission comes from one model implemented from scratch. No voting, bagging, boosting, stacking, random forests, or averaging of separately trained models, seeds, or folds. One model whose prediction combines several fitted parts inside one probabilistic formula (for example prior x likelihood, as Naive Bayes multiplies its factors) counts as one model (Q-11). |
+| **Only competition data** | Kaggle rules | Use only the data on the competition page. External data, including the original public datasets, must not be used to reconstruct test labels. No hand-labeling of test rows. |
+| **Reproducible** | Kaggle rules, spec | The final score must be reproducible from the submitted code; the assistants may rerun it. |
+| **Limits** | Kaggle rules | At most 10 submissions per day per competition. Up to 3 final picks; if none is picked, the best public submission counts. |
+| **No sharing between teams** | Kaggle rules | No code, predictions, or submission files are shared with or taken from another team. |
+| **Team name** | Kaggle rules, Q-09 | `G06 - NamaTim`. |
 
-What is required instead:
+Allowed models: any algorithm that the spec or its reference list explains, not only the four named in the spec's bonus paragraph. An assistant confirmed this for SVM on 2026-11-28, and the team applies it to every reference (Q-10):
 
-- Each submission comes from **one** model, trained once and implemented from scratch. Any algorithm that the spec or its reference list explains may be used, not only the four named in the spec's bonus paragraph. An assistant confirmed this for SVM on 2026-11-28, and the team applies it to every reference (Q-10):
-  - Classification: decision trees (ID3, C4.5, CART [22] to [24], CHAID and conditional inference trees [24]), Logistic Regression [15], [16], Naive Bayes and Bayesian networks [5], KNN [4], [21], and SVM [17] to [20].
-  - Regression: Linear Regression (spec), KNN regression [21], regression trees [23], [24], and support vector regression [25].
-  - Still forbidden although a reference names them: Random Forest, Gradient Boosting, and XGBoost [23], [24], because they are ensembles and the spec says no ensemble. Deep learning and neural networks are only listed in passing in [2] and never explained, so they do not count.
-- Cross-validation is used to choose settings. The final model is then retrained once on the training data.
-- The Kaggle team name is `G06 - NamaTim` (Q-09).
-- No external data and no hand-labeling of test rows. This includes the original public datasets behind both competitions.
-- At most 10 submissions per day per competition. The up to 3 final submissions are picked by local cross-validation score, not by public leaderboard score.
-- No code, predictions, or submission files are shared with or taken from another team.
+- Classification: decision trees (ID3, C4.5, CART [22] to [24], CHAID and conditional inference trees [24]), Logistic Regression [15], [16], Naive Bayes and Bayesian networks [5], KNN [4], [21], and SVM [17] to [20].
+- Regression: Linear Regression (spec), KNN regression [21], regression trees [23], [24], and support vector regression [25].
+- Still forbidden although a reference names them: Random Forest, Gradient Boosting, and XGBoost [23], [24], because they are ensembles. Deep learning and neural networks are only listed in passing in [2] and never explained, so they do not count.
+
+Not mentioned by the spec or the Kaggle rules, so assumed allowed (Q-12): using public leaderboard feedback, pseudo-labeling, semi-supervised use of test features, preprocessing statistics computed on test features, and handling training and test rows in one table.
+
+*(Team practice)* Settings and the up to 3 final picks come from local cross-validation, because the public split is only 30% of test and noisy (about ±0.003 AUC); the final model is retrained once on the training data.
 
 ## 2. Implementation Rules
 
@@ -52,12 +51,9 @@ What is required instead:
 
 ## 3. Data Handling
 
-- Training data and test data are never concatenated or merged.
-- Test features may be inspected to check for distribution shift, but nothing is fitted on them.
-- Every preprocessing step learns its statistics from training data only, then transforms the test data.
-- During cross-validation, preprocessing is fitted inside each training fold. This includes imputation, scaling, PCA, and any feature selection that looks at the target (correlation, chi-squared, mutual information).
-- Rows are removed from training data only (duplicates, outliers, rows with nulls). Every test row needs a prediction, so test rows are imputed or clipped, never dropped.
-- Kaggle data stays in `data/`, which is git-ignored.
+- Every test row needs a prediction, so test rows are imputed or clipped, never dropped (the submission must list every `id`). Rows may be removed from training data (duplicates, outliers, rows with nulls).
+- Kaggle data stays in `data/`, which is git-ignored, so competition files are never shared (Kaggle rules).
+- *(Team practice)* Preprocessing statistics are fitted on the training rows, and inside each training fold during cross-validation (imputation, scaling, PCA, target-based feature selection), so that CV scores stay honest. Since 2026-11-29 this is no longer a prohibition (Q-12).
 
 ## 4. Reproducibility
 
@@ -85,3 +81,5 @@ Each open question is settled by an answer or by a team assumption read from the
 | Q-07 Number of final notebooks | Answered: two, `src/notebook_classification.ipynb` and `src/notebook_regression.ipynb`. |
 | Q-09 Kaggle team name | Answered: `G06 - NamaTim`, as the competition page shows it. |
 | Q-10 SVM and other reference algorithms | Answered by an assistant on 2026-11-28: SVM from scratch is expected. The team applies the same answer to every algorithm a reference explains (section 1). |
+| Q-11 A model that combines fitted parts in one formula | Assumed 2026-11-29 (user): one model whose prediction multiplies a fitted prior by a fitted likelihood, such as the market-weighted regression (rounded-mean Linear Regression prior x a nearest-neighbour price likelihood, `src/kaggle/audit_reg_market.py`), counts as one model, not an ensemble; nothing in the spec or the Kaggle rules forbids it. The neighbour search uses SciPy's `cKDTree`, read as a mathematics library under the spec. |
+| Q-12 Practices the spec and the Kaggle rules do not mention | Assumed 2026-11-29 (user): allowed. Leaderboard feedback, pseudo-labeling, semi-supervised use of test features, and test-fitted preprocessing are not prohibited; the team still chooses settings and final picks by local CV as a practice. |
