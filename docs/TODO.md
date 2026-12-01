@@ -1,6 +1,6 @@
 # Project Tasks — Tugas Besar 2 IF3070
 
-> **Last updated** 2026-11-29 · Hard deadline **Thu 3 Dec 2026 22.22 WIB** · Internal target **Wed 2 Dec 2026**
+> **Last updated** 2026-12-01 · Hard deadline **Thu 3 Dec 2026 22.22 WIB** · Internal target **Wed 2 Dec 2026**
 
 Task IDs, dependencies, and completion criteria come from `ARCHITECTURE.md`. Status is one of **Pending**, **In progress**, **Blocked**, or **Done**. Mark a task **Done** only after its completion criteria have been checked, and write what was checked in the last column.
 
@@ -10,7 +10,7 @@ Update this table whenever a task changes to **Done**.
 
 | Owner | Points done | Points total |
 | --- | --- | --- |
-| Riantama | 10 | 53 |
+| Riantama | 30 | 53 |
 | Mishael | 0 | 21 |
 | Irghi | 0 | 21 |
 | Levina | 0 | 21 |
@@ -23,7 +23,7 @@ Update this table whenever a task changes to **Done**.
 | ID | Task | Owner | Pts | Status | Next step or verification |
 | --- | --- | --- | --- | --- | --- |
 | S-00 | Project documents | Riantama | — | Done | Files exist in `docs/` and `CLAUDE.md`. Team review still pending. |
-| S-01 | Scaffold folders, `requirements.txt`, `src/models/base.py` | Riantama | 2 | Pending | `SaveLoadMixin` in `src/kaggle/models.py` is the base for `src/models/base.py`. Create `chore/project-setup` from the latest `main`. |
+| S-01 | Scaffold folders, `requirements.txt`, `src/models/base.py` | Riantama | 2 | In progress | 2026-12-01: `src/models/base.py` (`SaveLoadMixin`, same as `src/kaggle/models.py`) and `tests/test_models_base.py` (save-then-load round trip passes); `scipy` added to `requirements.txt` (used by `src/kaggle/`). Left: merge into `main`. Every owner imports `from src.models.base import SaveLoadMixin`. |
 
 ## M1 — Core models (Sun 22 Nov 2026)
 
@@ -73,7 +73,7 @@ Update this table whenever a task changes to **Done**.
 | KN-02 | KNN save/load and scikit-learn comparison | Riantama | 2 | In progress | Save/load and the `KNeighborsClassifier` comparison exist in the Kaggle classification notebook. Left: port to `src/models/`. |
 | K-04 | Kaggle round 5: SVM and KNN (classification and regression) | Riantama | 3 | Done | 2026-11-28, same 15 folds. Kaggle-only models in `src/kaggle/` (`svm.py`: SMO SVC / SVR with LIBSVM WSS2, kernel blocks, Platt, NCA and alignment kernel learning; `knn.py`: KNN with learned weights, CART regression tree), `src/models/` untouched, so V-01 and KN-01 stay open for the course versions. EDA in `src/kaggle/eda5_*.py` (`output/eda/r5_*`). Classification: one SVM with one combined kernel, linear on the round 4 LR map + 300 x RBF on the raw space with NCA feature weights (gamma 0.05, C 0.01) + 100 x RBF on the LR map (gamma 0.004, round 5b) + 300 x NCA-weighted Laplacian on the raw space (round 5e): best cached run `r5_q_g0.05` CV AUC 0.99257, +0.00201 ± 0.00033 vs round 4 submission 1; exact-pipeline submission 1 `r5_final_classification_1` (NCA on every training row) CV AUC 0.99285, +0.00229 ± 0.00032 vs round 4 submission 1 ( the uploaded two-block version had 0.99259); submission 2 (isotropic RBF block) `r5_final_classification_2` 0.99166, +0.00110 ± 0.00029. Kernel-target alignment, SVR, and plain RBF were worse; KNN with NCA weights 0.98471. Regression: same features, prediction E[round(f)] for the integer target (sigma 0.21, 0.26 for goalkeepers and missing position) with the integer support cut by `potensi` (at most potensi + 1; within potensi ± 1 from age 29, eps 0.06; round 5b): `r5_final_regression_1` CV RMSE 0.35770, -0.01908 vs round 4 submission 1 (uploaded round 5 version without the support 0.36527); submission 2 (L2) 0.36062. SVR, KNN regression (1.20), and the CART tree (1.04) were far worse. Rounds 5b to 5f (edited nearest neighbour, ramp loss, L2-SVM, full NCA, NCA log objective, feature-group and multi-scale kernels, AGOP weights, Laplacian kernels, a polynomial kernel on the map) found the map RBF block and the NCA-Laplacian block. Plateau: 11 (classification) and 10 (regression) runs after the final best without a paired gain > 2 SE. Round 5g (user): market-weighted regression (`src/kaggle/audit_reg_market.py`, `submit_reg_market.py`), CV 0.30461, public 0.29583; one model under assumption Q-11. Public (recorded only): classification 0.99050 / 0.98982, regression 0.35738 / 0.35946. Logs: `output/experiments/*_log.md`, section Round 5. Both notebooks are self-contained and pushed to Kaggle as private kernels, but the API drops the competition data source for both competitions, so a Kaggle run cannot see the data: the host has notebooks disabled for both competitions. By the user's decision the notebooks are run locally (fresh kernel, byte-identical files); see `KAGGLE.md` section 8. |
 | C-01 | Bonus: cost-sensitive classification | Levina | 5 | Pending | Positive class is phishing (1). A False Negative (phishing that gets through) costs twice a False Positive. Lecture [14] covers attribute measurement cost, not misclassification cost, so it does not apply here. |
-| N-01 | Assemble the two final notebooks | Riantama | 3 | In progress | Since 2026-11-29: Riantama builds both final notebooks first from `src/experiments/kaggle_*.ipynb` (template section order, everything already finished). Owners then fill their own sections, one pull request at a time (`WORKFLOW.md`). |
+| N-01 | Assemble the two final notebooks | Riantama | 3 | In progress | Stage 1 (2026-12-01): `src/notebook_classification.ipynb` and `src/notebook_regression.ipynb` copied from `src/experiments/kaggle_*.ipynb`, with an owner table under Modeling and Validation and one slot per bonus (T-05, L-04, L-05, B-03, B-04, C-01, G-05). The From-Scratch Library cells stay a frozen copy of `src/kaggle/` for the Kaggle section; owner sections import from `src.models` (the Settings cell puts the repository root on `sys.path`). Stage 2: owners fill their own sections, one pull request at a time (`WORKFLOW.md`), then a final "Restart and run all" with the submission hashes checked. |
 | X-04 | Curate `output/` | Tiara | 2 | Pending | After N-01. |
 
 ## M4 — Report and release (Wed 2 Dec 2026)

@@ -2,7 +2,7 @@
 
 > **Last updated** 2026-11-29 · Scope comes from `PRD.md`. Status lives in `TODO.md`. Rules live in `CONSTRAINT.md`.
 
-`src/kaggle/` holds the Kaggle implementation (data pipeline, validation, every from-scratch model), the team's base since 2026-11-29 (A-7). `src/models/` and the two final notebooks are still to be built from it; everything else below is the planned system.
+`src/kaggle/` holds the Kaggle implementation (data pipeline, validation, every from-scratch model), the team's base since 2026-11-29 (A-7). `src/models/base.py` and the two final notebooks exist since 2026-12-01; each owner ports their model into `src/models/`. Everything else below is the planned system.
 
 ## Technical Stack
 
