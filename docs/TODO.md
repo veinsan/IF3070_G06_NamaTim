@@ -14,7 +14,7 @@ Update this table whenever a task changes to **Done**.
 | Mishael | 0 | 21 |
 | Irghi | 0 | 21 |
 | Levina | 0 | 21 |
-| Tiara | 0 | 21 |
+| Tiara | 12 | 21 |
 
 **Working model since 2026-11-29** (`TEAM.md`): `src/kaggle/` is the team's base. Riantama builds the two final notebooks first from the Kaggle notebooks; each owner then ports their algorithm into `src/models/`, adds what the course version needs, and fills their own notebook section, bonuses, and report section.
 
@@ -37,9 +37,9 @@ Update this table whenever a task changes to **Done**.
 | L-01 | Logistic regression core | Irghi | 4 | Pending | Start from `LogisticRegressionGD` in `src/kaggle/` (`TEAM.md`, working model); port it to `src/models/` with the interface in `ARCHITECTURE.md`. Add the lecture version [16]: stochastic gradient ascent, shuffled with a seed, class 1 when p >= 0.5. |
 | L-02 | L1, L2, Elastic Net | Irghi | 3 | Pending | Start from `LogisticRegressionGD` in `src/kaggle/` (`TEAM.md`, working model); port it to `src/models/` with the interface in `ARCHITECTURE.md`. L1, L2, and Elastic Net are already there; cite the penalty source. |
 | B-01 | Naive Bayes core | Levina | 4 | Pending | Start from `NaiveBayes` in `src/kaggle/` (`TEAM.md`, working model); port it to `src/models/` with the interface in `ARCHITECTURE.md`. Check the counts and Laplace smoothing against lecture [5]; cite the Gaussian part. |
-| G-01 | Linear regression core | Tiara | 4 | Pending | Start from `LinearRegressionGD` in `src/kaggle/` (`TEAM.md`, working model); port it to `src/models/` with the interface in `ARCHITECTURE.md`. Batch and mini-batch gradient descent are already there. |
-| G-02 | L2 and L1 | Tiara | 3 | Pending | Start from `LinearRegressionGD` in `src/kaggle/` (`TEAM.md`, working model); port it to `src/models/` with the interface in `ARCHITECTURE.md`. L1 and L2 with an unpenalized bias are already there. |
-| G-03 | Normal equation comparator | Tiara | 1 | Pending | Start from `LinearRegressionGD` in `src/kaggle/` (`TEAM.md`, working model); port it to `src/models/` with the interface in `ARCHITECTURE.md`. `solver='normal'` is the comparator. |
+| G-01 | Linear regression core | Tiara | 4 | Done | PR #24 (2026-12-02). `LinearRegressionScratch` in `src/models/linear_regression.py`: batch and mini-batch gradient descent, step 1/L (mini-batch: a step safe for every batch, cited). `tests/test_linear_regression.py`: R² within 0.01 of `LinearRegression` for batch and mini-batch (batch 32), batch loss never increases, mini-batch reproducible with a seed. Notebook: batch GD reaches the normal equation on the plain matrix (max weight difference 1.71e-4 after 13,849 iterations). |
+| G-02 | L2 and L1 | Tiara | 3 | Done | PR #24. Tests: a larger `alpha` shrinks the weight norm (L1 and L2), L1 sets weights to exactly 0, a huge penalty leaves the bias at mean(y), coefficients match `Ridge(alpha=n*alpha)` and `Lasso(alpha)` within 1e-6. Ridge and lasso sources cited in the module. |
+| G-03 | Normal equation comparator | Tiara | 1 | Done | PR #24. `solver='normal'`, bias not regularized, L1 rejected. Tests: coefficients match gradient descent within 0.01 (no penalty and L2). |
 
 ## M2 — Comparisons and algorithm bonuses (Fri 27 Nov 2026)
 
@@ -57,8 +57,8 @@ Update this table whenever a task changes to **Done**.
 | B-02 | Naive Bayes save/load and comparison | Levina | 3 | Pending | Start from `NaiveBayes` in `src/kaggle/` (`TEAM.md`, working model); port it to `src/models/` with the interface in `ARCHITECTURE.md`. Save/load and the comparison exist in the Kaggle notebook; move them into the final notebook section. |
 | B-03 | Bonus: Naive Bayes graph | Levina | 2 | Pending | matplotlib, graphviz, or networkx (Q-04). |
 | B-04 | Bonus: optimizer for Naive Bayes | Levina | 3 | Pending | Naive Bayes counts (Q-02). Avoid the taught list in `CONSTRAINT.md` section 6. |
-| G-04 | Linear regression save/load, comparison, plots | Tiara | 4 | Pending | Start from `LinearRegressionGD` in `src/kaggle/` (`TEAM.md`, working model); port it to `src/models/` with the interface in `ARCHITECTURE.md`. Save/load, the comparison with three scikit-learn models, and the plots exist in the regression notebook. |
-| G-05 | Bonus: optimizer for linear regression | Tiara | 3 | Pending | Avoid the taught list in `CONSTRAINT.md` section 6. Find the reference first. |
+| G-04 | Linear regression save/load, comparison, plots | Tiara | 4 | Done | PR #24. Save/load test passes; in the notebook all four saved models give identical predictions after loading. Comparison table (MAE, RMSE, R² for the three from-scratch models and `LinearRegression`, `Ridge`, `Lasso`) agrees to five decimals. Figures in `output/regression/`: `linreg_pred_vs_actual_residuals.png`, `linreg_comparison_sklearn.png`, `linreg_training_loss.png`, `linreg_batch_vs_minibatch_loss.png`. Fresh-kernel run on Tiara's machine: no errors, but `regression_1.csv` / `regression_2.csv` differ from the recorded hashes by at most 2e-7 (environment floating point; files not committed, flagged to Riantama for K-03). |
+| G-05 | Bonus: optimizer for linear regression | Tiara | 3 | In progress | Nesterov acceleration (FISTA for L1) with adaptive restart, `optimizer='nesterov'`; not on the taught list (Q-02). References: Nesterov 1983, Beck and Teboulle 2009, O'Donoghue and Candès 2015. Branch `feat/linreg-optimizer`: notebook bonus section and `tests/test_linear_regression.py` (loss no worse than plain GD with the same budget, fewer iterations to the same tolerance). |
 
 ## M3 — Kaggle and integration (Mon 30 Nov 2026)
 
