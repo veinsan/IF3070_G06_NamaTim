@@ -61,7 +61,10 @@ class DecisionTreeC45(SaveLoadMixin):
         self._cat = set(self.categorical_features)
         # every value of a categorical attribute in the training data, so a node can create empty branches
         self.cat_values_ = {j: np.unique(X[~np.isnan(X[:, j]), j]) for j in self._cat}
-        self.root_ = self._grow(X, yi, np.ones(len(yi)), 0)
+        w = np.ones(len(yi))
+        # information gain of every attribute at the root, for checking against the lecture example [9]
+        self.root_gains_ = {c[2]: float(c[0]) for c in self._candidates(X, yi, w, w.sum())}
+        self.root_ = self._grow(X, yi, w, 0)
         if self.pruning:
             self._z = _z_from_cf(self.cf)
             self._prune(self.root_)
