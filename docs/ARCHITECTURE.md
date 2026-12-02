@@ -26,6 +26,7 @@ src/
     decision_tree.py         # DecisionTreeC45                  (Mishael)
     logistic_regression.py   # LogisticRegressionScratch        (Irghi)
     naive_bayes.py           # NaiveBayesScratch                (Levina)
+    weighted_naive_bayes.py  # WeightedNaiveBayes, L-BFGS (B-04) (Levina)
     linear_regression.py     # LinearRegressionScratch          (Tiara)
     svm.py                   # SVMScratch                       (Riantama)
     knn.py                   # KNNScratch                       (Riantama)
