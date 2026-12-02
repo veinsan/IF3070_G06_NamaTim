@@ -41,3 +41,30 @@ def test_empty_branch_takes_parent_majority():
     assert empty["leaf"] and empty["dist"].sum() == 0
     # category 2 on the left side: the parent has 5 of class 0 and 4 of class 1, so the answer is 0
     assert tree.predict([[2, 2]])[0] == 0
+
+
+def test_missing_gain_is_scaled_by_known_fraction():
+    X, y = _play_tennis()
+    Xn = X.copy()
+    Xn[5, 0] = np.nan  # Outlook unknown in one of 14 rows
+    known = DecisionTreeC45(categorical_features=[0, 1, 2, 3]).fit(np.delete(X, 5, 0), np.delete(y, 5))
+    with_nan = DecisionTreeC45(categorical_features=[0, 1, 2, 3]).fit(Xn, y)
+    # lecture [12]: gain = F * gain on the known rows, F = 13 / 14
+    np.testing.assert_allclose(with_nan.root_gains_[0], 13 / 14 * known.root_gains_[0])
+
+
+def test_missing_value_goes_down_every_branch():
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(200, 3))
+    y = (X[:, 0] + 0.3 * rng.normal(size=200) > 0).astype(int)
+    X[rng.random(X.shape) < 0.1] = np.nan  # NaN at fit time, no imputation
+    tree = DecisionTreeC45(max_depth=1, pruning=False).fit(X, y)
+    root = tree.root_
+    leaves = np.array([tree._leaf_proba(c["dist"]) for c in root["children"]])
+    q = np.zeros((1, 3))
+    q[0, root["feat"]] = np.nan
+    # a row missing the split attribute gets the branch probabilities weighted by the branch fractions
+    np.testing.assert_allclose(tree.predict_proba(q)[0], root["frac"] @ leaves)
+    p = tree.predict_proba(X)
+    assert np.isfinite(p).all()
+    np.testing.assert_allclose(p.sum(1), 1.0)
