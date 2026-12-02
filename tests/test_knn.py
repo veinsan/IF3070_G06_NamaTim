@@ -30,6 +30,25 @@ def test_categorical_overlap_distance():
     assert m.predict([[0.0, 2]])[0] == 1
 
 
+def test_lecture_exercise():
+    # lecture [4], slide 10: (hobi, umur, pendidikan) -> kelas, query (olahraga, dewasa, s1), symbolic distance
+    rows = """game remaja sma 1; game dewasa s1 2; game dewasa diploma 3; baca dewasa s1 3;
+              olahraga dewasa-muda s1 2; olahraga dewasa-muda diploma 3; game dewasa-muda sma 1;
+              olahraga dewasa-muda sma 1; baca dewasa-muda sma 1; game dewasa-muda s1 3; baca remaja diploma 1;
+              game remaja diploma 2; game dewasa sma 3"""
+    data = [r.split() for r in rows.split(";")]
+    codes = [{v: i for i, v in enumerate(sorted({r[j] for r in data} | {q}))}
+             for j, q in enumerate(["olahraga", "dewasa", "s1"])]
+    X = np.array([[codes[j][r[j]] for j in range(3)] for r in data], float)
+    y = np.array([int(r[3]) for r in data])
+    q = [[codes[0]["olahraga"], codes[1]["dewasa"], codes[2]["s1"]]]
+    m = KNNScratch(k=5, metric="manhattan", categorical_features=[0, 1, 2]).fit(X, y)
+    np.testing.assert_array_equal(m.distances(q)[0], [3, 1, 2, 1, 1, 2, 3, 2, 3, 2, 3, 3, 2])  # slide's column
+    # k = 5: ids 2, 4, 5 at distance 1 (classes 2, 3, 2), then ids 3, 6 at distance 2 by index (classes 3, 3)
+    np.testing.assert_array_equal(m.kneighbors(q)[1][0], [1, 3, 4, 2, 5])
+    assert m.predict(q)[0] == 3
+
+
 def test_exact_match_takes_all_weight_and_ties_are_stable():
     X = np.array([[0.0], [1.0], [-1.0]])
     m = KNNScratch(k=3, weights="distance").fit(X, ["a", "b", "b"])
