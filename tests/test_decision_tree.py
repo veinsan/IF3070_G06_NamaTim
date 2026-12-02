@@ -25,3 +25,19 @@ def test_play_tennis_gains_and_root():
     np.testing.assert_allclose([g[0], g[2], g[3], g[1]], [0.246, 0.151, 0.048, 0.029], atol=1e-3)
     assert tree.root_["feat"] == 0
     np.testing.assert_array_equal(tree.predict(X), y)
+
+
+def test_empty_branch_takes_parent_majority():
+    # left of x1 = 5 the class follows the category (0 or 1) and category 2 never occurs there
+    left = [[c, x] for x in (1, 2, 3, 4) for c in (0, 1)] + [[0, 4.5]]
+    right = [[c, x] for x in (7, 8, 9, 10) for c in (0, 1, 2)]
+    X = np.array(left + right, float)
+    y = np.array([int(c) for c, _ in left] + [1] * len(right))
+    tree = DecisionTreeC45(categorical_features=[0], min_samples_leaf=1, min_samples_split=2, pruning=False,
+                           mdl_correction=False).fit(X, y)
+    node = tree.root_["children"][0]
+    assert tree.root_["feat"] == 1 and node["feat"] == 0
+    empty = node["children"][2]
+    assert empty["leaf"] and empty["dist"].sum() == 0
+    # category 2 on the left side: the parent has 5 of class 0 and 4 of class 1, so the answer is 0
+    assert tree.predict([[2, 2]])[0] == 0
