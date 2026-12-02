@@ -17,7 +17,9 @@ lr="auto" uses the step 1/L, where L = ||[X, 1]||_2^2 / n + alpha_l2 bounds the 
 increases the loss (Beck and Teboulle 2009, section 2). With mini-batches lr="auto" uses a smaller safe step (see fit).
 optimizer="nesterov" adds Nesterov momentum (FISTA, same paper) with gradient-based adaptive restart
 (B. O'Donoghue, E. Candes, "Adaptive Restart for Accelerated Gradient Schemes", Found. Comput. Math. 15, 2015).
-It is the same algorithm as LinearRegressionGD in src/kaggle/models.py and is the candidate for the G-05 bonus.
+It is the same algorithm as LinearRegressionGD in src/kaggle/models.py and is the optimizer of the G-05 bonus
+(Y. Nesterov, "A method for solving the convex programming problem with convergence rate O(1/k^2)", Soviet Math.
+Doklady 27(2), 1983).
 solver="normal" solves the normal equation (X^T X + n alpha I) theta = X^T y instead, as a comparator only.
 Inputs should be numeric, imputed, and standardized.
 """

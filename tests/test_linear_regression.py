@@ -118,3 +118,29 @@ def test_save_load_round_trip(tmp_path):
     restored = LinearRegressionScratch.load(tmp_path / "linreg.pkl")
     assert type(restored) is LinearRegressionScratch
     np.testing.assert_array_equal(restored.predict(Xte), m.predict(Xte))
+
+
+def _correlated(seed=0):
+    # strongly correlated columns make plain gradient descent slow (ill-conditioned X^T X)
+    rng = np.random.default_rng(seed)
+    Z = rng.normal(size=(500, 10))
+    X = StandardScaler().fit_transform(Z @ (np.eye(10) + 0.9 * rng.normal(size=(10, 10))) + 3.0 * Z[:, :1])
+    return X, X @ rng.normal(size=10) + 20.0 + rng.normal(size=500)
+
+
+@pytest.mark.parametrize("penalty,alpha", [(None, 0.0), ("l2", 1e-3), ("l1", 0.05)])
+def test_nesterov_no_worse_than_gd(penalty, alpha):
+    # G-05: with the same iteration budget and step, Nesterov ends at a loss no worse than plain GD
+    X, y = _correlated()
+    gd = LinearRegressionScratch(penalty=penalty, alpha=alpha, n_iter=300, tol=0).fit(X, y)
+    nes = LinearRegressionScratch(penalty=penalty, alpha=alpha, n_iter=300, tol=0, optimizer="nesterov").fit(X, y)
+    assert nes.history_[-1] <= gd.history_[-1]
+
+
+def test_nesterov_needs_fewer_iterations():
+    X, y = _correlated()
+    gd = LinearRegressionScratch(n_iter=200000, tol=1e-8).fit(X, y)
+    nes = LinearRegressionScratch(n_iter=200000, tol=1e-8, optimizer="nesterov").fit(X, y)
+    ne = LinearRegressionScratch(solver="normal").fit(X, y)
+    assert nes.n_iter_ < gd.n_iter_
+    np.testing.assert_allclose(nes.coef_, ne.coef_, atol=1e-4)
