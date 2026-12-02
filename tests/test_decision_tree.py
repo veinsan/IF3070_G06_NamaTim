@@ -1,5 +1,6 @@
 import numpy as np
 from sklearn.datasets import make_classification
+from sklearn.tree import DecisionTreeClassifier
 
 from src.models.decision_tree import DecisionTreeC45
 
@@ -79,3 +80,29 @@ def test_pruning_shrinks_tree_without_losing_accuracy():
     pruned = DecisionTreeC45(cf=0.05, **kw).fit(Xtr, ytr)
     assert pruned.n_nodes() < full.n_nodes()
     assert (pruned.predict(Xva) == yva).mean() >= (full.predict(Xva) == yva).mean()
+
+
+def _mixed_toy():
+    """Three numeric and two categorical features (codes 0 to 3); the class depends on one of each."""
+    rng = np.random.default_rng(0)
+    num, cat = rng.normal(size=(600, 3)), rng.integers(0, 4, size=(600, 2))
+    y = (num[:, 0] + 1.5 * np.isin(cat[:, 0], [1, 3]) - 0.7 + 0.5 * rng.normal(size=600) > 0).astype(int)
+    X = np.column_stack([num, cat]).astype(float)
+    return X[:400], X[400:], y[:400], y[400:]
+
+
+def test_close_to_sklearn():
+    Xtr, Xva, ytr, yva = _mixed_toy()
+    ours = DecisionTreeC45(categorical_features=[3, 4]).fit(Xtr, ytr)
+    sk = DecisionTreeClassifier(criterion="entropy", ccp_alpha=0.01, random_state=0).fit(Xtr, ytr)
+    assert abs((ours.predict(Xva) == yva).mean() - (sk.predict(Xva) == yva).mean()) <= 0.05
+
+
+def test_save_load_round_trip(tmp_path):
+    Xtr, Xva, ytr, _ = _mixed_toy()
+    Xva = Xva.copy()
+    Xva[::5, 0] = np.nan
+    tree = DecisionTreeC45(categorical_features=[3, 4]).fit(Xtr, ytr)
+    tree.save(tmp_path / "tree.pkl")
+    loaded = DecisionTreeC45.load(tmp_path / "tree.pkl")
+    np.testing.assert_array_equal(loaded.predict_proba(Xva), tree.predict_proba(Xva))
