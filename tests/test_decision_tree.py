@@ -1,4 +1,5 @@
 import numpy as np
+from sklearn.datasets import make_classification
 
 from src.models.decision_tree import DecisionTreeC45
 
@@ -68,3 +69,13 @@ def test_missing_value_goes_down_every_branch():
     p = tree.predict_proba(X)
     assert np.isfinite(p).all()
     np.testing.assert_allclose(p.sum(1), 1.0)
+
+
+def test_pruning_shrinks_tree_without_losing_accuracy():
+    X, y = make_classification(n_samples=1000, n_features=6, n_informative=3, flip_y=0.3, random_state=0)
+    Xtr, Xva, ytr, yva = X[:600], X[600:], y[:600], y[600:]
+    kw = dict(mdl_correction=False, min_samples_leaf=1, min_samples_split=2)
+    full = DecisionTreeC45(pruning=False, **kw).fit(Xtr, ytr)
+    pruned = DecisionTreeC45(cf=0.05, **kw).fit(Xtr, ytr)
+    assert pruned.n_nodes() < full.n_nodes()
+    assert (pruned.predict(Xva) == yva).mean() >= (full.predict(Xva) == yva).mean()
