@@ -7,7 +7,9 @@ Ported from C45Tree in src/kaggle/models.py. Lectures [8] to [13]:
     chosen by information gain. The MDL correction log2(#cut points) / N is subtracted from the gain
     (Quinlan, "Improved Use of Continuous Attributes in C4.5", JAIR 4, 1996), since a numeric attribute
     gets many tries at a good threshold.
-  - Categorical attributes (categorical_features): one branch per value.
+  - Categorical attributes (categorical_features): one branch per value seen in the training data. A value
+    with no rows at the node gives an empty branch, which becomes a leaf with the parent's majority class
+    [8], [22].
   - Missing values [12]: gain uses only rows where the attribute is known and is scaled by the known
     fraction F; SplitInformation counts "missing" as one more part; a row with a missing value goes down
     every branch with a fractional weight, at fit and at predict time. No imputation runs before the tree.
@@ -57,6 +59,8 @@ class DecisionTreeC45(SaveLoadMixin):
         self.classes_, yi = np.unique(y, return_inverse=True)
         self.n_classes_ = len(self.classes_)
         self._cat = set(self.categorical_features)
+        # every value of a categorical attribute in the training data, so a node can create empty branches
+        self.cat_values_ = {j: np.unique(X[~np.isnan(X[:, j]), j]) for j in self._cat}
         self.root_ = self._grow(X, yi, np.ones(len(yi)), 0)
         if self.pruning:
             self._z = _z_from_cf(self.cf)
@@ -79,6 +83,7 @@ class DecisionTreeC45(SaveLoadMixin):
         col = X[:, j]
         known = ~np.isnan(col)
         if j in self._cat:
+            vals = self.cat_values_[j]
             masks = [known & (col == v) for v in vals]
         else:
             masks = [known & (col <= thr), known & (col > thr)]
@@ -87,6 +92,11 @@ class DecisionTreeC45(SaveLoadMixin):
         miss = ~known
         children = []
         for m, f in zip(masks, frac):
+            if f == 0:
+                # empty branch: a leaf that predicts the parent's class distribution, so its majority [8], [22];
+                # its own weight is 0, so pruning counts no errors for it
+                children.append({"leaf": True, "dist": np.zeros(self.n_classes_), "pred": dist})
+                continue
             idx = m | miss
             cw = np.where(m, w, w * f)[idx]
             children.append(self._grow(X[idx], y[idx], cw, depth + 1))
@@ -190,7 +200,7 @@ class DecisionTreeC45(SaveLoadMixin):
 
     def _route(self, node, X, idx, wts, out):
         if node["leaf"]:
-            out[idx] += wts[:, None] * self._leaf_proba(node["dist"])
+            out[idx] += wts[:, None] * self._leaf_proba(node.get("pred", node["dist"]))
             return
         col = X[idx, node["feat"]]
         known = ~np.isnan(col)
