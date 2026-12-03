@@ -4,8 +4,9 @@ skill/
 # Kaggle data is downloaded locally
 data/
 
-# Personal session notes, kept on one laptop only
-docs/session-summary-kaggle.md
+# Working documents stay local; the repository keeps only the report
+docs/*
+!docs/Laporan_IF3070_G06_NamaTim.pdf
 
 __pycache__/
 .ipynb_checkpoints/
