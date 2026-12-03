@@ -957,7 +957,122 @@ cells.append(md(
     "the private leaderboard is therefore ordinary sampling noise (AUC fold std about 0.0011) rather than distribution shift."
 ))
 
-from notebook_followup import classification_followup
+from notebook_followup import classification_followup, definitions
 
 cells += classification_followup()
+cells.append(md("""### Histogram similarity for the domain SVM
+
+Each feature is binned using training ranks, with a separate bin for missing values. A single kernel measures disagreement between bins, weighted by mutual information estimated on training labels. G09 documents histogram Naive Bayes and mutual information in [PR 4](https://github.com/gelatonnn/IF3070_G09_YesWeRHackers/pull/4). This SVM implementation was tested on G06 data.
+
+The sharper SVM scored 0.993128 mean fold AUC. Adding the histogram term scored 0.993173, winning 8 of 15 folds. Seed 0 was used for selection. Mean AUC also improved on seeds 1 and 2. The team reported a public AUC of 0.99255 for this CSV."""))
+cells.append(code(definitions("exp_cls_rank_features", ["map_features", "components"])))
+cells.append(code("""from scipy.spatial.distance import cdist
+hist_train = train_df.drop(columns='target')
+hist_maps = map_features(hist_train, pd.concat([hist_train, test_df], ignore_index=True), domain_y)
+
+def hist_kernel_for_submission(on_test):
+    rank, bins, evidence, weights = hist_maps
+    n = len(hist_train)
+    ref = (rank[:n], bins[:n], evidence[:n], weights)
+    offset, size = (n, len(test_df)) if on_test else (0, n)
+    result = np.empty((size, n), dtype=np.float32)
+    for start in range(0, size, 320):
+        stop = min(start+320, size)
+        part = slice(start+offset, stop+offset)
+        query = (rank[part], bins[part], evidence[part], weights)
+        result[start:stop] = 150 * components(query, ref)[1]
+    return result
+
+with threadpool_limits(limits=2):
+    hist_prob = predict_domain_svm(prepared_domain, domain_y, metric_power=1.5, extra=hist_kernel_for_submission)
+hist_path, digest = write('classification_hist', 'cls', hist_prob, test_df, sample_df)
+saved_hist = pd.read_csv(hist_path, dtype={'id': str})
+validate(saved_hist, sample_df, 'cls')
+assert saved_hist.id.equals(sample_df.id)
+print(hist_path.name, len(saved_hist), digest)
+if CFG.ON_KAGGLE:
+    (CFG.SUB_DIR / 'submission.csv').write_bytes(hist_path.read_bytes())"""))
+cells.append(md("""### Adaptive training margin for the histogram SVM
+
+For each training row, find its 20 nearest other training rows in kernel distance. Increase the target margin slightly when those neighbours disagree with its label more often than average. Neighbour labels affect training only. Prediction uses the fitted single SVM.
+
+On the selection seed the reference and adaptive margins scored 0.993313 and 0.993365. On the two confirmation seeds they averaged 0.993103 and 0.993141. The public score for the adaptive margin is pending."""))
+cells.append(code(definitions("exp_cls_landmarks", ["hist_add", "disagreement"])))
+cells.append(code("""def adaptive_margin_probabilities(prepared, train, test, labels):
+    ref, query, _, theta = prepared
+    n = len(labels)
+    joined = pd.concat([train, test], ignore_index=True)
+    features = tuple(np.concatenate([a, b]) for a, b in zip(ref, query))
+    gram = domain_svm_kernel(features, ref, theta, 1.5)
+    _, bins, _, weights = map_features(train, joined, labels)
+    hist_add(gram, bins, bins[:n], weights)
+    signed = 2.0 * labels - 1
+    margin = 1 + 0.3 * disagreement(gram, labels)
+    alpha, _, rho, _ = smo(gram[:n], signed, -margin, .01)
+    coefficients = alpha * signed
+    a, b = _platt(gram[:n] @ coefficients - rho, labels)
+    assert a < 0
+    return 1 / (1 + np.exp(a * (gram[n:] @ coefficients - rho) + b))
+
+with threadpool_limits(limits=2):
+    adaptive_prob = adaptive_margin_probabilities(prepared_domain, hist_train, test_df, domain_y)
+adaptive_path, digest = write('classification_hist_hard_light', 'cls', adaptive_prob, test_df, sample_df)
+adaptive_saved = pd.read_csv(adaptive_path, dtype={'id': str})
+validate(adaptive_saved, sample_df, 'cls')
+assert adaptive_saved.id.equals(sample_df.id)
+print(adaptive_path.name, len(adaptive_saved), digest)
+if CFG.ON_KAGGLE:
+    (CFG.SUB_DIR / 'submission.csv').write_bytes(adaptive_path.read_bytes())"""))
+cells.append(md("""### Alternative similarity functions
+
+Two alternatives retain the same single SVM. The bounded distance limits the influence of one extreme feature. The supervised interval map learns contiguous bins from training labels, with a penalty for additional splits. The interval kernel won 11 of 15 paired folds and reached mean AUC 0.993228, versus 0.993173 for the reference. The bounded kernel reached 0.993206. Kaggle exports the interval candidate as submission.csv. Set RUN_ALTERNATIVE_EXPORTS locally to reproduce both named files."""))
+cells.append(code(definitions("exp_cls_bounded", ["bounded_blocks"]) + "\n\n" + definitions("exp_cls_intervals", ["adaptive_bins", "interval_blocks"])))
+cells.append(code("""RUN_ALTERNATIVE_EXPORTS = CFG.ON_KAGGLE
+
+def alternative_probabilities(prepared, train, test, labels, variant):
+    ref, query, _, theta = prepared
+    n = len(train)
+    rows = pd.concat([train, test], ignore_index=True)
+    features = tuple(np.concatenate([a, b]) for a, b in zip(ref, query))
+    gram = domain_svm_kernel(features, ref, theta, 1.5)
+    _, bins, _, weights = map_features(train, rows, labels)
+    hist_add(gram, bins, bins[:n], weights)
+    if variant == 'bounded':
+        gram += 200 * bounded_blocks(features[1], ref[1], theta)[0]
+    elif variant == 'interval':
+        gram = gram + 150 * interval_blocks(train, rows, labels, n)[0]
+    else:
+        raise ValueError(variant)
+    signed = 2.0 * labels - 1
+    alpha, _, rho, _ = smo(gram[:n], signed, -np.ones(n), .01)
+    coef = alpha * signed
+    a, b = _platt(gram[:n] @ coef - rho, labels)
+    assert a < 0
+    return 1 / (1 + np.exp(a * (gram[n:] @ coef - rho) + b))
+
+if RUN_ALTERNATIVE_EXPORTS:
+    with threadpool_limits(limits=2):
+        for variant in ['bounded', 'interval']:
+            prob = alternative_probabilities(prepared_domain, hist_train, test_df, domain_y, variant)
+            path, digest = write('classification_hist_' + variant, 'cls', prob, test_df, sample_df)
+            saved = pd.read_csv(path, dtype={'id': str})
+            validate(saved, sample_df, 'cls')
+            assert saved.id.equals(sample_df.id)
+            print(path.name, digest)
+            if CFG.ON_KAGGLE and variant == 'interval':
+                (CFG.SUB_DIR / 'submission.csv').write_bytes(path.read_bytes())"""))
+cells.append(md("""### Public result and local experiment replay
+
+The team reported public AUC **0.99262** for the supervised interval submission and **0.99255** for the histogram reference. The interval gain was **0.00007**. The gap to **0.99304** is **0.00042**.
+
+The optional cell below replays the latest screening and confirmation comparisons using the project scripts and the saved fold caches. The export cells above train from the competition CSVs."""))
+cells.append(code("""RUN_HISTOGRAM_CV = False
+if RUN_HISTOGRAM_CV:
+    import sys
+    import subprocess
+    for experiment, selected in [('landmarks', 'hard_light'), ('bounded', 'bounded'), ('intervals', 'interval')]:
+        command = [sys.executable, '-m', 'src.kaggle.exp_cls_' + experiment]
+        subprocess.run(command + ['--seeds', '0'], cwd=CFG.ROOT, check=True)
+        subprocess.run(command + ['--seeds', '1', '2', '--models', 'reference', selected],
+                       cwd=CFG.ROOT, check=True)"""))
 write_notebook(cells, OUT)

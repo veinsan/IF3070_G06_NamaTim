@@ -202,3 +202,23 @@ if RUN_MARKET_AUDIT:
     display(pd.Series(np.mean(scores,axis=0),index=['baseline','market only','smooth','smooth + neighbours',
                       'market + clause','larger market weight','grouped market','selected','higher exponent'],name='Mean fold RMSE'))"""),
     ]
+
+def regression_price_tier_cells():
+    return [
+        md("""### Market valuation with uncertain age and potential
+
+For each candidate rating, estimate the likelihood of the observed market price by considering nine possible age–potential pairs. Each reported value can move by one unit. Fit the log-price relationship using only the training fold, with rating, age, potential gap and position terms. Reweight the nine possibilities according to how well they explain the training price. The release-clause term and latent rating prior are the same as in section 10. The offsets are a modeling assumption.
+
+The configuration was selected on seed 0 and then evaluated on seeds 1 and 2 using the same training dataset. Mean fold RMSE fell from 0.30461 to **0.27448**, improving in all 15 paired folds. The seed means were 0.27519, 0.27421 and 0.27402. Among 10,951 players with a positive market value, pooled OOF RMSE fell from 0.27321 to 0.23268. Among the other 1,932 players it remained 0.44284. The previous submission scored 0.29583 publicly; the new public score is unknown."""),
+        code("from scipy.sparse import coo_matrix\nfrom scipy.linalg import solve\n" +
+             definitions("reg_price_tiers", ["price_design", "tier_prices"])),
+        code(definitions("submit_reg_tiers", ["predict", "export"])
+             .replace("def predict(", "def tier_rating_predictions(")
+             .replace("pred=predict(", "pred=tier_rating_predictions(")
+             .replace("def export(", "def export_price_tiers(")),
+        code("""from threadpoolctl import threadpool_limits
+with threadpool_limits(limits=1):
+    export_price_tiers(train_df.drop(columns='target'), train_df.target.to_numpy(), test_df, sample_df)
+if CFG.ON_KAGGLE:
+    (CFG.SUB_DIR / 'submission.csv').write_bytes((CFG.SUB_DIR / 'regression_market_tiers.csv').read_bytes())"""),
+    ]
