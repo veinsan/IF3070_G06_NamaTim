@@ -95,7 +95,7 @@ cells.append(md(
 cells.append(md(
     "## Aim\n"
     "\n"
-    "Build one from-scratch classifier that outputs the probability that a URL is phishing, choose every setting with local cross-validation only, and write a Kaggle submission that this notebook reproduces byte for byte. The course versions of KNN, C4.5, Logistic Regression, Naive Bayes, and SVM are built on the same split and compared with scikit-learn."
+    "Build one from-scratch classifier that outputs the probability that a URL is phishing, choose every setting with local cross-validation only, and write a Kaggle submission that this notebook reproduces byte for byte. The course versions of KNN, C4.5, Logistic Regression, and Naive Bayes are built on the same split and compared with scikit-learn. Following the assistants' answer, the Kaggle model is one of KNN, DTL, Logistic Regression, or Naive Bayes from scratch, with no ensemble and no helper model whose output feeds it."
 ))
 
 # [cls 7]
@@ -133,32 +133,25 @@ cells.append(md(
 cells.append(md(
     "## Approach\n"
     "\n"
-    "Five from-scratch classifiers are compared on one stratified 80/20 split: KNN, C4.5, Logistic Regression (L1, L2, Elastic Net), Naive Bayes, and SVM. The Kaggle submission comes from one SVM, solved with SMO, whose kernel is one weighted sum of eight blocks. Each block measures how close two URLs are in a different view of the same row, and the SVM learns a single set of dual coefficients for the sum, so it stays one model with one kernel (the multiple kernel learning form), not an ensemble.\n"
+    "Four from-scratch classifiers are compared on one stratified 80/20 split: KNN, C4.5, Logistic Regression (L1, L2, Elastic Net), and Naive Bayes. Following the assistants' answer (`docs/CONSTRAINT.md`, Q-16), the Kaggle submission comes from one of these models alone, with no ensemble and no helper model whose output feeds it. Round 7 chose a KNN, starting from a classmate's hint (k = 91, similarity to the power 8), and tuned it by cross-validation:\n"
     "\n"
-    "1. A linear block on the Logistic Regression feature map $\\phi(x)$ with 1,437 columns: a thermometer code over 32 training quantiles per feature, a copy of it for `indeks_google = 1`, 30 pairs chosen by a score test, and 200 products of a thermometer bit with another feature. This block carries the smooth per-feature shapes that make Logistic Regression the best per-feature model. Inside this block the `indeks_google = 1` copy counts half.\n"
-    "2. An RBF block on the same map, which measures closeness in quantile space.\n"
-    "3. An RBF block on the raw space $z$ (log1p, one imputation model per missingness pattern, z-score) with one weight per feature learned by NCA on the training rows.\n"
-    "4. A Laplacian block on the same learned metric. The L1 distance is less dominated by one large difference than the L2 distance.\n"
-    "5. A domain block. URLs whose domain age, registration length, and web traffic agree within a few percent share a domain record, and the label of a domain tends to repeat across its URLs.\n"
-    "6. A histogram block on 16 rank bins per feature, where each mismatch is weighted by how much that feature tells about the class.\n"
-    "7. An interval block on per-feature intervals that an optimal partition of the training labels chooses, with a penalty for each extra interval.\n"
-    "8. A group block: an RBF block that only compares rows with the same `indeks_google`, with feature weights learned by NCA on the training rows of that group. Rows with and without a Google index resemble each other through different features.\n"
+    "1. Preprocessing on the training rows: sentinel -1 to NaN, log1p of the skewed counts, median imputation, z-score, and 0/1 missing indicators.\n"
+    "2. Feature weights $\\theta_d$ learned by diagonal Neighbourhood Components Analysis (NCA) on the training rows, inside the KNN.\n"
+    "3. Manhattan distance on the weighted features, $d(x, x') = \\sum_d \\sqrt{\\theta_d}\\,|z_d - z'_d|$.\n"
+    "4. A vote of the 91 nearest training rows, each weighted by $s^{8}$ with $s = 1 / (1 + d)$, so the closest rows decide.\n"
     "\n"
     "```\n"
     "raw features (81)\n"
     "    |\n"
-    "    +-- sentinel -1 -> NaN, log1p, per-pattern imputation, z-score ----------> z (81 columns)\n"
-    "    +-- thermometer code, index copy, score-test pairs, bit x feature ------> phi(x) (1,437 columns)\n"
-    "    +-- log domain age, log registration length, log web traffic -----------> u(x) (3 columns)\n"
-    "    +-- 16 rank bins and supervised intervals per feature -------------------> bin codes\n"
+    "    +-- sentinel -1 -> NaN, log1p, median imputation, z-score, NaN indicators --> z (91 columns)\n"
+    "    +-- NCA on the training rows --> theta (one weight per column)\n"
     "         |\n"
-    "    K = phi.phi' (index copy x 0.5) + 100 RBF(phi) + 300 RBF_theta(z) + 450 Lap_theta(z) + 200 K_dom(u)\n"
-    "        + 150 K_hist + 150 K_int + 150 [same index] RBF_theta_g(z)\n"
+    "    d(x, x') = sum_d sqrt(theta_d) |z_d - z'_d|   (Manhattan)\n"
     "         |\n"
-    "    SVM (SMO, C = 0.01) -> Platt scaling -> P(phishing)\n"
+    "    91 nearest training rows, vote weight (1 / (1 + d))^8 -> P(phishing)\n"
     "```\n"
     "\n"
-    "Every statistic is fitted on the training rows only, and inside each training fold during cross-validation. Settings come from repeated stratified 5-fold cross-validation (3 repeats, 15 folds), and a change is kept only when its paired gain over the same 15 folds is larger than two standard errors. The full log is in `output/experiments/classification_log.md`."
+    "Every statistic is fitted on the training rows only, and inside each training fold during cross-validation. Settings come from repeated stratified 5-fold cross-validation (3 repeats, 15 folds) that every logged run shares, and changes are compared by their paired fold differences. The full log is in `output/experiments/classification_log.md`."
 ))
 
 # [cls 10]
@@ -173,7 +166,7 @@ cells.append(md(
 cells.append(md(
     "## Environment Setup\n"
     "\n"
-    "The notebook runs locally on CPU. A full run takes about two hours on a 22-core machine, most of it in the cross-validation of the final kernel, the final fit, and the score-test feature selection of the Logistic Regression map, which every Logistic Regression pipeline repeats. The install line is commented by default, and `requirements.txt` at the repository root lists the same libraries."
+    "The notebook runs locally on CPU. A full run takes about 45 minutes on a 22-core machine, most of it in the course Logistic Regression, the score-test feature selection of the Logistic Regression map, which every Logistic Regression pipeline repeats, and the cross-validation of the final KNN. The install line is commented by default, and `requirements.txt` at the repository root lists the same libraries."
 ))
 
 # [cls 13]
@@ -216,19 +209,17 @@ cells.append(code(
     "from sklearn.model_selection import train_test_split\n"
     "from sklearn.naive_bayes import CategoricalNB, GaussianNB\n"
     "from sklearn.neighbors import KNeighborsClassifier\n"
-    "from sklearn.svm import SVC as SkSVC\n"
     "from sklearn.tree import DecisionTreeClassifier\n"
     "from threadpoolctl import threadpool_limits\n"
     "\n"
     "from src.kaggle.cv import make_splits, paired, repeated_cv, score\n"
     "from src.kaggle.eda import ks_stat\n"
     "from src.kaggle.exp_cls import NB_BIN_PREP, TREE_PREP, drop_conflicts\n"
-    "from src.kaggle.final_cls import WEIGHTS, FinalSVM, domain_profile\n"
+    "from src.kaggle.final_cls import FinalKNN, domain_profile\n"
     "from src.kaggle.knn import KNN\n"
     "from src.kaggle.models import C45Tree, LogisticRegressionGD\n"
     "from src.kaggle.prep import ClsPrep, _auc\n"
-    "from src.kaggle.submit import CLS_POOL, FINAL, RBF_ISO, svc_matrices, write\n"
-    "from src.kaggle.svm import SVC, kernel"
+    "from src.kaggle.submit import CLS_POOL, write"
 ))
 
 # [cls 25]
@@ -418,7 +409,7 @@ cells.append(code(
 cells.append(md(
     "#### Insights\n"
     "\n"
-    "> Every one of the six strongest features has a nonlinear shape. `jumlah_hyperlink` stays near 0.8 phishing up to about 30 links and then falls to 0.06. `lalu_lintas_web` is 0.81 phishing at 0, where no traffic is known, drops to 0.07 to 0.29 in the middle bins, and rises again to 0.69 in the top bins. `usia_domain` swings between 0.27 and 0.95 before its last bin falls to 0.05. One slope per feature cannot follow these curves. This is why the Logistic Regression features use a thermometer code over 32 quantiles, which gives each feature a free step function, and why the final kernel adds a histogram block and an interval block on per-feature bins."
+    "> Every one of the six strongest features has a nonlinear shape. `jumlah_hyperlink` stays near 0.8 phishing up to about 30 links and then falls to 0.06. `lalu_lintas_web` is 0.81 phishing at 0, where no traffic is known, drops to 0.07 to 0.29 in the middle bins, and rises again to 0.69 in the top bins. `usia_domain` swings between 0.27 and 0.95 before its last bin falls to 0.05. One slope per feature cannot follow these curves. This is why the Logistic Regression features use a thermometer code over 32 quantiles, which gives each feature a free step function, while KNN sidesteps them: its vote comes from the closest rows, whose labels already follow these curves."
 ))
 
 # [eda mi]
@@ -538,9 +529,38 @@ cells.append(code(
 cells.append(md(
     "#### Insights\n"
     "\n"
-    "> The first two components hold only 14.7% of the variance, and the classes overlap heavily in them: PC1 alone reaches AUC 0.78, below the 0.86 of `indeks_google` alone. Phishing rows spread into a long tail along PC1 (long URLs with many special characters), while legitimate rows sit in a tighter cloud. The test rows cover the same region as the training rows. The class signal lives in many small directions and in local neighbourhoods, not in a few directions of large variance. PCA is therefore not used as a preprocessing step (Dimensionality Reduction below confirms it with cross-validation), and the final kernel relies on local RBF and Laplacian blocks."
+    "> The first two components hold only 14.7% of the variance, and the classes overlap heavily in them: PC1 alone reaches AUC 0.78, below the 0.86 of `indeks_google` alone. Phishing rows spread into a long tail along PC1 (long URLs with many special characters), while legitimate rows sit in a tighter cloud. The test rows cover the same region as the training rows. The class signal lives in many small directions and in local neighbourhoods, not in a few directions of large variance. PCA is therefore not used as a preprocessing step (Dimensionality Reduction below confirms it with cross-validation), and the final model is a KNN, which works on local neighbourhoods directly."
 ))
 
+
+# [eda interactions]
+cells.append(md(
+    "### Feature Interactions\n"
+    "\n"
+    "A feature interacts with another when its effect on the class depends on the value of the other. The phishing rate is plotted per decile of two strong features, separately for URLs with and without a Google index. Parallel curves mean no interaction, curves that cross or change shape mean one."
+))
+
+# [eda interactions]
+cells.append(code(
+    "fig, axes = plt.subplots(1, 2, figsize=(12, 5))\n"
+    "for ax, feat in zip(axes, ['jumlah_hyperlink', 'usia_domain']):\n"
+    "    x = train_df[feat].where(train_df[feat] >= 0)\n"
+    "    dec_bin = pd.qcut(x.rank(method='first'), 10, labels=False) + 1\n"
+    "    rate = train_df.groupby([dec_bin, 'indeks_google'])['target'].mean().unstack()\n"
+    "    for g, color in zip(rate.columns, [CFG.SKLEARN, CFG.SCRATCH]):\n"
+    "        ax.plot(rate.index, rate[g], 'o-', color=color, label=f'indeks_google = {g}')\n"
+    "    ax.set_xlabel(f'{feat} decile (missing or -1 left out)'); ax.set_ylabel('phishing rate'); ax.set_ylim(0, 1)\n"
+    "    ax.set_title(f'Phishing rate by {feat} and Google index'); ax.legend()\n"
+    "fig.tight_layout(); fig.savefig(CFG.FIG_DIR / 'eda_interactions.png'); plt.show()\n"
+    "print(pd.crosstab(train_df['indeks_google'], train_df['target'], normalize='index').round(3))"
+))
+
+# [eda interactions insights]
+cells.append(md(
+    "#### Insights\n"
+    "\n"
+    "> The curves are far from parallel. Without a Google index (`indeks_google = 0`) the phishing rate falls from 0.75 to about 0.1 within the three youngest deciles of domain age and stays flat, while with an index it stays near 0.9 up to the eighth decile and drops to 0.3 only for the oldest domains. Many hyperlinks point to a legitimate page in both groups, but from very different levels. The effect of a feature depends on the Google index, so one additive weight per feature cannot capture it.\n\n> Two decisions follow. The Logistic Regression map gets a second thermometer copy for `indeks_google = 1` (Construct Data), and the final model is a KNN, whose vote comes from rows that are close in all features at once, so this interaction needs no extra column."
+))
 
 # [cls 39]
 cells.append(md(
@@ -612,7 +632,7 @@ cells.append(md(
 cells.append(md(
     "### Duplicates and Train-Test Overlap\n"
     "\n"
-    "Exact copies are searched on the full feature vector, within each file and across them. Near copies are measured by the distance from each row to its nearest training row in the standardized space of the PCA above: leave-one-out inside the training set, and from each test row to the training set. If the test rows were much closer to the training rows than the training rows are to each other, cross-validation would underestimate the error on test. The last check groups URLs by their domain record (domain age, registration length, and web traffic within a few percent), the view behind the domain block of the final kernel."
+    "Exact copies are searched on the full feature vector, within each file and across them. Near copies are measured by the distance from each row to its nearest training row in the standardized space of the PCA above: leave-one-out inside the training set, and from each test row to the training set. If the test rows were much closer to the training rows than the training rows are to each other, cross-validation would underestimate the error on test. The last check groups URLs by their domain record (domain age, registration length, and web traffic within a few percent), a structure that a nearest-neighbour vote can use directly."
 ))
 
 # [eda overlap]
@@ -668,7 +688,7 @@ cells.append(code(
 cells.append(md(
     "#### Insights\n"
     "\n"
-    "> There are no exact duplicates within or across the two files, and the nearest training row is as far from a test row as from another training row (median distances 4.70 and 4.68). No near copy can inflate cross-validation against the test set. Domain records behave differently. 52.6% of the training rows share their domain record with another training row, and for 90.8% of them the majority label of that group equals their own label. 51.5% of the test rows share a domain record with a training row. The domain block of the final kernel uses exactly this: a test URL on a domain that the training set already knows is pulled toward the label of that domain."
+    "> There are no exact duplicates within or across the two files, and the nearest training row is as far from a test row as from another training row (median distances 4.70 and 4.68). No near copy can inflate cross-validation against the test set. Domain records behave differently. 52.6% of the training rows share their domain record with another training row, and for 90.8% of them the majority label of that group equals their own label. 51.5% of the test rows share a domain record with a training row. A KNN with sharp similarity votes uses exactly this: a test URL on a domain that the training set already knows takes most of its vote from the closest rows, which share that domain record."
 ))
 
 # [eda adversarial]
@@ -788,7 +808,7 @@ cells.append(md(
 cells.append(md(
     "### Missing Values\n"
     "\n"
-    "The -1 sentinel in `usia_domain` and `durasi_registrasi_domain` is converted to NaN. Every column with NaN gets a 0/1 indicator. Several columns with NaN are well predicted by the complete ones (for example `panjang_url` from the other URL counts), so submission 1 fills a missing value with a least-squares regression fitted on the training rows that share the row's missingness pattern: every column observed in that pattern is a predictor (the pattern submodel of Mercaldo and Blume, Biostatistics 2020). Patterns with fewer than 200 complete training rows fall back to one regression on the complete columns, and imputed values are clipped to the training range. Submission 2 uses the training median. C4.5 and Naive Bayes keep NaN instead, since both handle it natively."
+    "The -1 sentinel in `usia_domain` and `durasi_registrasi_domain` is converted to NaN. Every column with NaN gets a 0/1 indicator, and the value itself is filled with the training median. Rounds 3 and 4 filled it with a least-squares regression per missingness pattern instead (the pattern submodel of Mercaldo and Blume, Biostatistics 2020). Round 7 rebuilt the classification side with the median, the safest reading of the assistants' answer on helper models at that time (`docs/CONSTRAINT.md`, Q-16), and the logged runs below show what that costs. C4.5 and Naive Bayes keep NaN instead, since both handle it natively."
 ))
 
 # [cls 54]
@@ -797,19 +817,6 @@ cells.append(code(
     "print('columns with NaN in train:', demo.nan_cols_)\n"
     "print('training medians:', demo.median_[demo.nan_cols_].round(3).to_dict())\n"
     "print('NaN left after transform (val):', int(np.isnan(demo.transform(X_va)).sum()))\n"
-    "\n"
-    "imp = ClsPrep(**CLS_POOL).fit(X_tr, y_tr)\n"
-    "print('pattern models:', len(imp.imp_pat_), '| fallback models:', len(imp.imp_))\n"
-    "# recovery check: hide observed values in the validation split, impute them back, compare with the median\n"
-    "for col in ['panjang_url', 'jumlah_garis_miring', 'usia_domain']:\n"
-    "    rows = X_va[X_va[col].notna() & (X_va[col] != -1)]\n"
-    "    hidden = rows.copy(); hidden[col] = np.nan\n"
-    "    Xt0, Xb = imp._base(rows), imp._base(hidden)\n"
-    "    for X_ in (Xt0, Xb):\n"
-    "        X_[imp.log_cols_] = np.log1p(X_[imp.log_cols_].clip(lower=0))\n"
-    "    t = Xt0[col].values\n"
-    "    r2 = 1 - np.mean((imp._fill(Xb)[col].values - t) ** 2) / np.mean((t - imp.median_[col]) ** 2)\n"
-    "    print(f'{col:20s} share of the median error removed by the imputation: {r2:.3f}')\n"
     "cv_table(['lr_log', 'lr_no_nanind', 'lr_sentinel_keep', 'r2_split_add_a3e-3', 'r3_imp_linear', 'r3_imp_pattern',\n"
     "          'r3_sc30_ps0.35', 'r3_sp3_imp'])"
 ))
@@ -820,7 +827,7 @@ cells.append(md(
     "\n"
     "> Treating -1 as a real age costs 0.0007 AUC (significant in paired folds), so the sentinel is mapped to NaN. The indicators themselves are neutral, as the equal NaN rates in both classes predicted. They are kept because they cost nothing and protect against a different NaN pattern in the test set.\n"
     "\n"
-    "> The imputed value recovers much of the hidden one where the median recovers none. In the additive model this is worth only about 0.0001 AUC, but with the pairwise products it adds 0.0002 (significant in paired folds): a product of a median-filled value with another column is a fake interaction, while an imputed value keeps the product close to its true value."
+    "> The logged runs show what the median gives up: regression imputation was worth about 0.0001 AUC in the additive model and 0.0002 with pairwise products, inside the noise of a single split, so the median stays for every classification pipeline here."
 ))
 
 # [cls 56]
@@ -1042,9 +1049,8 @@ cells.append(md(
 # [cls 85]
 cells.append(code(
     "PIPELINES = {\n"
-    "    'lr': CLS_POOL,                         # also the linear block of the SVM kernel\n"
-    "    'lr_median': dict(CLS_POOL, impute='median'),\n"
-    "    'raw': dict(impute='pattern'),          # z space of the RBF block and of KNN\n"
+    "    'lr': CLS_POOL,\n"
+    "    'raw': dict(impute='median'),           # z space of KNN, the same preprocessing as the final model\n"
     "    'c45': TREE_PREP,\n"
     "    'nb': dict(NB_BIN_PREP, bins=10),\n"
     "}\n"
@@ -1077,7 +1083,6 @@ cells.append(md(
     "| Decision Tree Learning | Mishael | T-01 to T-05 |\n"
     "| Logistic Regression | Irghi | L-01 to L-05 |\n"
     "| Naive Bayes | Levina | B-01 to B-04 |\n"
-    "| Support Vector Machine | Riantama | V-01, V-02 |\n"
     "| Cost-Sensitive Classification | Levina | C-01 |"
 ))
 
@@ -1124,7 +1129,52 @@ cells.append(code(
 cells.append(md(
     "#### Insights\n"
     "\n"
-    "> Plain KNN treats all 81 standardized features alike and stays far below the linear models (about 0.970 AUC on this split). The NCA weights lift it to about 0.981, because the distance then concentrates on the columns whose neighbourhoods share a label (for example hyphens, repeated characters, the copyright flag, domain age, and web traffic). KNN still stays below Logistic Regression; its real use here is the learned metric, which the SVM below reuses in its RBF block."
+    "> Plain KNN treats all 81 standardized features alike and stays far below the linear models (AUC 0.9695 on this split). The NCA weights lift it to 0.9801, because the distance then concentrates on the columns whose neighbourhoods share a label (hyphens, repeated characters, the copyright flag, the shortest path word, web traffic, and domain age). This learned metric is the base of the final model below."
+))
+
+# [knn final]
+cells.append(md(
+    "### Final Model: KNN with Similarity Votes (Kaggle Submission)\n"
+    "\n"
+    "The Kaggle submission comes from one KNN (`FinalKNN` in `src/kaggle/final_cls.py`), the model a classmate suggested as a starting point (k = 91, similarity to the power 8). Every part is fitted on the training rows only:\n"
+    "\n"
+    "1. Preprocessing: sentinel -1 to NaN, log1p of the skewed counts, median imputation, z-score, and the 0/1 missing indicators (91 columns, the `raw` pipeline above).\n"
+    "2. Metric: diagonal NCA weights $\\theta_d$ on the training rows, scaled to mean 1, and the Manhattan distance $d(x, x') = \\sum_d \\sqrt{\\theta_d}\\,|z_d - z'_d|$.\n"
+    "3. Vote: the $k$ nearest training rows, each weighted by $s^{q}$ with similarity $s = 1 / (1 + d)$, and $P(\\text{phishing}) = \\sum_i s_i^{q} y_i / \\sum_i s_i^{q}$.\n"
+    "\n"
+    "A large power $q$ makes the vote decay fast with distance: a neighbour with $s = 0.25$ gets $0.25^8 \\approx 1.5 \\times 10^{-5}$ of the weight of an identical row, so the closest rows decide while a large $k$ still breaks ties smoothly. This is distance-weighted voting [21] with a sharper weight than $1/d$. $k$, $q$, the distance, and the feature weights were chosen by repeated stratified 5-fold cross-validation (Improvements)."
+))
+
+# [knn final]
+cells.append(code(
+    "t0 = time.time()\n"
+    "with threadpool_limits(limits=CFG.BLAS_THREADS):\n"
+    "    final_val = FinalKNN().fit(X_tr, y_tr)\n"
+    "    p_final_val = final_val.predict_proba(X_va)[:, 1]\n"
+    "FINAL_NAME = f'KNN final (k={final_val.k}, similarity^{final_val.power:g}, NCA)'\n"
+    "record(FINAL_NAME, p_final_val)\n"
+    "print(f'    fitted and scored in {time.time() - t0:.0f} s')\n"
+    "\n"
+    "d_val, _ = final_val.knn_._neighbours(final_val.prep_.transform(X_va))\n"
+    "s_val = np.maximum(1 - d_val, 0) if final_val.p == 'cos' else 1 / (1 + d_val)\n"
+    "share = s_val ** final_val.power / (s_val ** final_val.power).sum(1, keepdims=True)\n"
+    "fig, axes = plt.subplots(1, 2, figsize=(12, 5))\n"
+    "axes[0].plot(np.arange(1, final_val.k + 1), np.median(share, 0), color=CFG.SCRATCH, label='median')\n"
+    "axes[0].fill_between(np.arange(1, final_val.k + 1), np.quantile(share, 0.1, 0), np.quantile(share, 0.9, 0), color=CFG.SCRATCH, alpha=0.2, label='10% to 90%')\n"
+    "axes[0].set_yscale('log'); axes[0].set_xlabel('neighbour rank'); axes[0].set_ylabel('share of the vote')\n"
+    "axes[0].set_title('Weight of each neighbour in the vote (validation rows)'); axes[0].legend()\n"
+    "w_f = pd.Series(final_val.knn_.w_ ** 2, index=final_val.prep_.names_).sort_values().tail(15)\n"
+    "axes[1].barh(w_f.index, w_f.values, color=CFG.SCRATCH); axes[1].set_xlabel('NCA weight theta_d (mean 1)')\n"
+    "axes[1].set_title('Largest NCA feature weights of the final model')\n"
+    "fig.tight_layout(); fig.savefig(CFG.FIG_DIR / 'knn_final_vote_and_weights.png'); plt.show()\n"
+    "print(f'median vote share: nearest neighbour {np.median(share[:, 0]):.3f}, 10 nearest {np.median(share[:, :10].sum(1)):.3f}')"
+))
+
+# [knn final insights]
+cells.append(md(
+    "#### Insights\n"
+    "\n"
+    "> The final KNN reaches AUC 0.9883 on the validation split (accuracy 0.9514, F1 0.9510), against 0.9801 for the same kind of NCA metric with $k = 15$ and $1/d$ votes. The vote is dominated by the closest rows: the nearest neighbour carries a median 19% of the weight and the ten nearest 55%, so the other neighbours mainly settle rows whose closest neighbours disagree.\n\n> The largest NCA weights go to the missing indicators of domain age and registration length, repeated characters, PageRank, hyphens, and the Google index. Whether a domain has a registration record at all, together with the shape of the URL, decides which training rows count as neighbours, which matches the missingness and interaction findings of the EDA."
 ))
 
 # [cls 93]
@@ -1147,6 +1197,39 @@ cells.append(code(
     "knn_course = KNNScratch(k=int(best['k']), metric=best['metric'], weights=best['weights']).fit(Ztr, y_tr)\n"
     "KNN_COURSE = f'KNN course (k={knn_course.k}, {knn_course.metric}, {knn_course.weights})'\n"
     "record(KNN_COURSE, knn_course.predict_proba(Zva)[:, 1])"
+))
+
+# [kn-02]
+cells.append(md(
+    "### Course Version: Comparison with scikit-learn and Save/Load (KN-02)\n"
+    "\n"
+    "The course model is compared with `KNeighborsClassifier` with the same $k$, distance, and voting (brute-force search, so the neighbours are exact). AUC uses the vote share, and *agreement* is the share of validation rows with the same predicted label. The table is saved to `output/classification/`, and the model is saved, loaded, and checked for identical predictions."
+))
+
+# [kn-02]
+cells.append(code(
+    "sk_knn = KNeighborsClassifier(n_neighbors=knn_course.k, p=knn_course._p(), weights=knn_course.weights,\n"
+    "                              algorithm='brute').fit(Ztr, y_tr)\n"
+    "rows = []\n"
+    "for impl, m in [('from scratch', knn_course), ('scikit-learn', sk_knn)]:\n"
+    "    pred = m.predict(Zva)\n"
+    "    rows.append(dict(model=KNN_COURSE, implementation=impl, auc=roc_auc_score(y_va, m.predict_proba(Zva)[:, 1]),\n"
+    "                     acc=accuracy_score(y_va, pred), f1=f1_score(y_va, pred)))\n"
+    "course_cmp = pd.DataFrame(rows)\n"
+    "course_cmp['agreement'] = (knn_course.predict(Zva) == sk_knn.predict(Zva)).mean()\n"
+    "course_cmp.to_csv(CFG.FIG_DIR / 'knn_sklearn_comparison.csv', index=False)\n"
+    "display(course_cmp.round(4))\n"
+    "path = CFG.MODEL_DIR / 'classification_knn_course.pkl'\n"
+    "knn_course.save(path)\n"
+    "same = np.array_equal(type(knn_course).load(path).predict_proba(Zva), knn_course.predict_proba(Zva))\n"
+    "print(f'knn_course -> {path.name}  identical predictions: {same}')"
+))
+
+# [kn-02 insights]
+cells.append(md(
+    "#### Insights\n"
+    "\n"
+    "> The best course setting on the validation split is $k = 15$, Manhattan distance, distance-weighted votes (AUC 0.9825). `KNeighborsClassifier` with the same settings gives the same scores and labels (agreement 1.0), and the restored model predicts identically. Manhattan beats Euclidean here as it does in the cross-validated sweep of the final model."
 ))
 
 # [cls 95]
@@ -1652,7 +1735,7 @@ cells.append(code(
 cells.append(md(
     "#### Insights\n"
     "\n"
-    "> The arrows show which features carry most of the class information on their own. The dashed lines show that several of them are strongly correlated with each other inside each class. Naive Bayes multiplies their likelihoods as if they were independent, so the shared evidence is counted more than once. That pushes the probabilities toward 0 and 1, which is why this model ranks below Logistic Regression and the SVM. The B-04 optimizer below targets exactly this by learning a weight per feature."
+    "> The arrows show which features carry most of the class information on their own. The dashed lines show that several of them are strongly correlated with each other inside each class. Naive Bayes multiplies their likelihoods as if they were independent, so the shared evidence is counted more than once. That pushes the probabilities toward 0 and 1, which is why this model ranks below Logistic Regression and KNN. The B-04 optimizer below targets exactly this by learning a weight per feature."
 ))
 
 # [B-04 118]
@@ -1721,161 +1804,6 @@ cells.append(md(
     "> The learned weights are the correction for double counting. Features that repeat evidence already carried by others get weights well below 1, and a feature with evidence of its own keeps a weight near or above 1. Under the same line search, L-BFGS reaches a lower objective than gradient descent in far fewer iterations, because it follows the curvature of the objective instead of zig-zagging across the valley that correlated features create. The weighted model is still one Naive Bayes model, with one prior and one likelihood per feature in one formula, so it is not an ensemble. Its validation log-loss and AUC are compared with plain Naive Bayes in the table."
 ))
 
-# [cls 124]
-cells.append(md(
-    "## Support Vector Machine\n"
-    "\n"
-    "This part covers the soft-margin SVM of lectures [17] to [19]: maximize the margin $2/\\lVert w\\rVert$ with slack variables and penalty $C$, solved in the dual with a kernel. NumPy has no quadratic programming solver, so the dual is solved with SMO (Platt 1998) using the second-order working-set selection and update rules of LIBSVM (Fan, Chen, and Lin, JMLR 2005). `predict_proba` maps the decision value through a Platt sigmoid fitted on the training rows, which leaves the ranking and the AUC unchanged.\n"
-    "\n"
-    "The round 5 kernel, named `SVM submitted kernel (+ RBF on the map)` below because round 5 submitted it, is one sum of four blocks, so the SVM stays one model with one kernel (as in multiple kernel learning). The final kernel of round 6 adds four more blocks to the same sum (Final Kernel below):\n"
-    "\n"
-    "$$K(x, x') = \\phi(x)^\\top \\phi(x') + w \\exp\\Big(-\\sum_d \\theta_d (z_d - z'_d)^2\\Big) + v \\exp\\big(-\\eta \\lVert \\phi(x) - \\phi(x') \\rVert^2\\big) + u \\exp\\Big(-\\sum_d \\sqrt{\\theta_d}\\, |z_d - z'_d|\\Big)$$\n"
-    "\n"
-    "$\\phi$ is the Logistic Regression feature map of section 5 (thermometer shapes, index copy, pairs, bit x feature products), and $z$ is the raw space (log1p, imputation, z-score). The linear block gives the SVM the same smooth per-feature shapes as Logistic Regression. The RBF block adds a local correction: rows that are close in the raw space share the label more often than the per-feature model predicts (section 11). The feature weights $\\theta_d$ are learned on the training rows with diagonal NCA, rescaled to mean $\\gamma = 0.05$ (0.06 for the isotropic hedge), and $w = 300$ (200 for the isotropic hedge), $C = 0.01$ come from repeated CV. The third block ($v = 100$, $\\eta = 0.004$, submission 1 only) measures closeness in the feature map itself, that is in quantile ranks of the thermometer code, which is robust to the heavy tails of the raw counts. The fourth block ($u = 300$, submission 1 only) is a weighted Laplacian kernel (Chapelle, Haffner, and Vapnik 1999) on the same NCA metric: an L1 distance is less dominated by one large difference than the squared distance, and the two together rank better than either."
-))
-
-# [cls 125]
-cells.append(code(
-    "preps_s, blocks_nca, Str, (Sva,) = svc_matrices(FINAL['classification_1'], X_tr, y_tr, [X_va])\n"
-    "lin_b, nca_b, pb_b, lap_b = blocks_nca\n"
-    "iso_b = dict(RBF_ISO, cols=nca_b['cols']); iso_b.pop('sel')\n"
-    "svm_models = {\n"
-    "    'SVM linear kernel on the LR map, C=0.01': SVC(C=0.01, blocks=[lin_b], dtype=np.float32),\n"
-    "    'SVM RBF kernel on z, C=10, gamma=0.003': SVC(C=10.0, blocks=[dict(kind='rbf', gamma=0.003, cols=nca_b['cols'])], dtype=np.float32),\n"
-    "    'SVM linear + RBF kernel (isotropic)': SVC(C=0.01, blocks=[lin_b, iso_b], dtype=np.float32),\n"
-    "    'SVM linear + RBF kernel, NCA weights': SVC(C=0.01, blocks=[lin_b, nca_b], dtype=np.float32),\n"
-    "    'SVM submitted kernel (+ RBF on the map)': SVC(C=0.01, blocks=blocks_nca, dtype=np.float32),\n"
-    "}\n"
-    "for name, m in svm_models.items():\n"
-    "    t0 = time.time(); m.fit(Str, y_tr)\n"
-    "    record(name, m.predict_proba(Sva)[:, 1])\n"
-    "    print(f'    support vectors {m.n_sv_} ({m.n_bound_} at C), SMO iterations {m.n_iter_}, {time.time() - t0:.1f} s')\n"
-    "\n"
-    "theta = pd.Series(svm_models['SVM submitted kernel (+ RBF on the map)'].blocks_[1]['theta'],\n"
-    "                  index=np.array(preps_s['z'].names_)[np.array(preps_s['z'].kinds_) == 'raw'])\n"
-    "fig, ax = plt.subplots(figsize=(10, 5))\n"
-    "top = theta.sort_values(ascending=False).head(20)[::-1]\n"
-    "ax.barh(top.index, top.values, color=CFG.SCRATCH); ax.axvline(0.06, color=CFG.REFERENCE, ls='--', label='isotropic gamma')\n"
-    "ax.set_xlabel('learned feature weight theta_d'); ax.set_title('RBF block: NCA feature weights (training split)'); ax.legend()\n"
-    "fig.tight_layout(); fig.savefig(CFG.FIG_DIR / 'svm_nca_weights.png'); plt.show()"
-))
-
-# [cls 126]
-cells.append(md(
-    "#### Insights\n"
-    "\n"
-    "> The linear kernel on the Logistic Regression map gives the same ranking as Logistic Regression: hinge loss and log-loss lead to almost the same weights on these features. A plain RBF kernel on the raw space is clearly weaker, because it weighs every feature equally and cannot form the sharp per-feature shapes. The sum of the two kernels is better than either, and learning the feature weights of the RBF block adds more: NCA concentrates the distance on the columns that decide which neighbours share a label."
-))
-
-# [svm final]
-cells.append(md(
-    "### Final Kernel (Kaggle Submission)\n"
-    "\n"
-    "`SVM submitted kernel (+ RBF on the map)` above is the four-block kernel of the round 5 submissions. The final submission keeps those four blocks and adds four more, all fitted on the training rows only (`FinalSVM` in `src/kaggle/final_cls.py`):\n"
-    "\n"
-    "- a domain block $200 \\exp(-\\lVert u(x) - u(x')\\rVert^2 / 2)$ on the log domain age, registration length, and web traffic scaled by 0.035, 0.07, and 0.035, active when both rows have at least two of them,\n"
-    "- a histogram block $150 \\exp(-4 \\sum_j v_j [b_j(x) \\ne b_j(x')])$ on 16 rank bins per feature, with weights $v_j$ from each bin's information about the class,\n"
-    "- an interval block $150 \\exp(-4 (1 - \\sum_j v'_j [c_j(x) = c_j(x')]))$ on per-feature intervals that a dynamic program cuts from the training labels, paying a log-likelihood penalty of 6 per extra interval,\n"
-    "- a group block $150\\,[g(x) = g(x')] \\exp(-\\sum_d \\theta^{g}_d (z_d - z'_d)^2)$ with $g$ = `indeks_google`, where $\\theta^{g}$ is learned by NCA on the training rows of group $g$ only (at most 3,000 rows per group), so each group gets its own metric.\n"
-    "\n"
-    "The NCA weights are raised to the power 1.5 before every NCA block, the Laplacian block weighs 450, and inside the linear block the `indeks_google = 1` copy of the thermometer code counts half (round 6). The sum of positive semi-definite kernels is again a kernel, and one SMO run learns one set of dual coefficients for it."
-))
-
-# [svm final]
-cells.append(code(
-    "t0 = time.time()\n"
-    "with threadpool_limits(limits=CFG.BLAS_THREADS):\n"
-    "    final_val = FinalSVM().fit(X_tr, y_tr)\n"
-    "    p_final_val = final_val.predict_proba(X_va)[:, 1]\n"
-    "FINAL_NAME = 'SVM final kernel (8 blocks, round 6)'\n"
-    "record(FINAL_NAME, p_final_val)\n"
-    "print(f'    support vectors {int((final_val.coef_ != 0).sum())}, SMO iterations {final_val.n_iter_}, {time.time() - t0:.0f} s')\n"
-    "print(f'    largest dual coefficient {np.abs(final_val.coef_).max():.4f} (C = {final_val.C})')\n"
-    "display(pd.Series(WEIGHTS, name='block weight').to_frame().T)"
-))
-
-# [svm final insights]
-cells.append(md(
-    "#### Insights\n"
-    "\n"
-    "> On the validation split the eight-block kernel reaches AUC 0.9925, the best of all models here, against 0.9923 for the round 5 four-block kernel, with the same accuracy and F1 (0.9614 and 0.9613). One split cannot separate a difference this small, so the choice rests on the repeated cross-validation in Improvements. The fit keeps 2,050 support vectors. As for the round 5 kernel, no dual coefficient reaches $C$ (the largest is 0.0025 against $C = 0.01$): the kernel separates every training row, so the SVM behaves like a hard-margin machine and the value of $C$ does not change the solution (round 6 checked $C \\times 0.7$ and $\\times 1.4$ and got identical folds)."
-))
-
-
-# [cls 127]
-cells.append(md(
-    "### Course Version (V-01)\n"
-    "\n"
-    "`SVMScratch` in `src/models/svm.py` is the lecture version [17] to [19] with the three kernels of the specification: linear $\\langle a, b\\rangle$, polynomial $(\\gamma\\langle a, b\\rangle + c_0)^d$, and RBF $\\exp(-\\gamma\\lVert a - b\\rVert^2)$ with $\\gamma = 1 / (\\text{features} \\cdot \\operatorname{Var}(X))$ as in scikit-learn. The dual is solved by the same SMO with second-order pair selection (Platt 1998; Fan, Chen, and Lin 2005), written out on its own so every step can be read. All three run on the standardized raw features `Ztr` of the KNN section with $C = 1$."
-))
-
-# [cls 128]
-cells.append(code(
-    "from src.models.svm import SVMScratch\n"
-    "\n"
-    "svm_course = {\n"
-    "    'SVM course, linear kernel, C=1': SVMScratch(C=1.0, kernel='linear'),\n"
-    "    'SVM course, polynomial kernel (degree 3), C=1': SVMScratch(C=1.0, kernel='poly', degree=3, coef0=1.0),\n"
-    "    'SVM course, RBF kernel, C=1': SVMScratch(C=1.0, kernel='rbf'),\n"
-    "}\n"
-    "for name, m in svm_course.items():\n"
-    "    t0 = time.time()\n"
-    "    m.fit(Ztr, y_tr)\n"
-    "    record(name, m.predict_proba(Zva)[:, 1])\n"
-    "    print(f'    support vectors {len(m.support_)}, SMO iterations {m.n_iter_}, {time.time() - t0:.1f} s')"
-))
-
-# [cls 129]
-cells.append(md(
-    "### Course Versions: Comparison with scikit-learn and Save/Load (V-02, KN-02)\n"
-    "\n"
-    "Each course model is compared with its scikit-learn counterpart with the same settings: `SVC` with the same kernel, $C$, $\\gamma$, degree, and $c_0$, and `KNeighborsClassifier` with the same $k$, distance, and voting (brute-force search, so the neighbours are exact). AUC uses the SVM decision value and the KNN vote share. *agreement* is the share of validation rows with the same predicted label. The table and the figure are saved to `output/classification/`, and each model is saved, loaded, and checked for identical predictions."
-))
-
-# [cls 130]
-cells.append(code(
-    "sk_course = {\n"
-    "    'SVM course, linear kernel, C=1': SkSVC(C=1.0, kernel='linear'),\n"
-    "    'SVM course, polynomial kernel (degree 3), C=1': SkSVC(C=1.0, kernel='poly', degree=3, coef0=1.0),\n"
-    "    'SVM course, RBF kernel, C=1': SkSVC(C=1.0, kernel='rbf'),\n"
-    "    KNN_COURSE: KNeighborsClassifier(n_neighbors=knn_course.k, p=knn_course._p(), weights=knn_course.weights,\n"
-    "                                     algorithm='brute'),\n"
-    "}\n"
-    "ours_course = {**svm_course, KNN_COURSE: knn_course}\n"
-    "\n"
-    "def course_scores(m):\n"
-    "    s = m.decision_function(Zva) if hasattr(m, 'decision_function') else m.predict_proba(Zva)[:, 1]\n"
-    "    pred = m.predict(Zva)\n"
-    "    return dict(auc=roc_auc_score(y_va, s), acc=accuracy_score(y_va, pred), f1=f1_score(y_va, pred)), pred\n"
-    "\n"
-    "rows = []\n"
-    "for name, sk_m in sk_course.items():\n"
-    "    s_ours, pred_ours = course_scores(ours_course[name])\n"
-    "    s_sk, pred_sk = course_scores(sk_m.fit(Ztr, y_tr))\n"
-    "    agree = (pred_ours == pred_sk).mean()\n"
-    "    rows += [dict(model=name, implementation='from scratch', **s_ours, agreement=agree),\n"
-    "             dict(model=name, implementation='scikit-learn', **s_sk, agreement=agree)]\n"
-    "course_cmp = pd.DataFrame(rows)\n"
-    "course_cmp.to_csv(CFG.FIG_DIR / 'svm-knn_sklearn_comparison.csv', index=False)\n"
-    "display(course_cmp.round(4))\n"
-    "\n"
-    "fig, ax = plt.subplots(figsize=(12, 5))\n"
-    "names = list(sk_course)\n"
-    "x = np.arange(len(names))\n"
-    "for off, impl, color in [(-0.2, 'from scratch', CFG.SCRATCH), (0.2, 'scikit-learn', CFG.SKLEARN)]:\n"
-    "    vals = course_cmp[course_cmp.implementation == impl].set_index('model').loc[names, 'auc']\n"
-    "    ax.bar(x + off, vals, width=0.4, color=color, label=impl)\n"
-    "ax.set_xticks(x, [n.replace('SVM course, ', 'SVM ').replace(', C=1', '') for n in names])\n"
-    "ax.set_ylim(0.9, 1.0); ax.set_ylabel('validation AUC'); ax.set_title('SVM and KNN: from scratch vs scikit-learn')\n"
-    "ax.legend(); fig.tight_layout(); fig.savefig(CFG.FIG_DIR / 'svm-knn_sklearn_comparison.png'); plt.show()\n"
-    "\n"
-    "for tag, m in [('svm_rbf_course', svm_course['SVM course, RBF kernel, C=1']), ('knn_course', knn_course)]:\n"
-    "    path = CFG.MODEL_DIR / f'classification_{tag}.pkl'\n"
-    "    m.save(path)\n"
-    "    same = np.array_equal(type(m).load(path).predict_proba(Zva), m.predict_proba(Zva))\n"
-    "    print(f'{tag:15s} -> {path.name}  identical predictions: {same}')"
-))
-
 # [cls 131]
 cells.append(md(
     "## Model Evaluation\n"
@@ -1902,37 +1830,54 @@ cells.append(code(
 cells.append(md(
     "#### Insights\n"
     "\n"
-    "> The kernel SVMs lead: the final kernel (0.9925) and the round 5 kernel (0.9923), then the NCA-weighted and isotropic two-block kernels (0.9920 and 0.9909), then Logistic Regression with per-feature shapes (0.9888 to 0.9898), whose course versions reproduce the Kaggle versions exactly. KNN rises from 0.9698 to 0.9812 with NCA feature weights, and the course KNN with Manhattan distance reaches 0.9827. C4.5 stays at 0.965 to 0.968, and Naive Bayes at 0.942 with 10 bins and 0.959 with the attribute weights of its optimizer bonus. Accuracy and F1 follow the same order except between close kernels, where the threshold of 0.5 on the Platt probabilities is arbitrary for a ranking metric."
+    "> Logistic Regression with per-feature shapes leads on this split (0.9895 to 0.9897 for L2, Elastic Net, and the lecture's stochastic gradient ascent), and its course versions reproduce the Kaggle versions exactly. The final KNN follows at 0.9883, level with L1 Logistic Regression, then the course KNN at 0.9825 and the NCA KNN with $k = 15$ at 0.9801. C4.5 stays at 0.965 to 0.968, and Naive Bayes at 0.942 with 10 bins, 0.959 with the attribute weights of its optimizer bonus, and 0.899 with Gaussian likelihoods.\n\n> One split favours Logistic Regression by 0.0014, but the repeated cross-validation in Improvements finds the two tied (0.99037 each), and the public leaderboard prefers the KNN (0.99110 against 0.98842 for the same Logistic Regression), so the KNN stays the submission."
 ))
 
 # [cls 134]
 cells.append(md(
     "## Improvements (Optional)\n"
     "\n"
-    "This part covers the tuning that chose the submission. The final kernel is re-run here with repeated stratified 5-fold cross-validation (3 repeats, 15 folds): every fold fits the whole pipeline, NCA weights, bins, and intervals included, on its training rows only. The scores are reproduced live rather than copied, and the paired comparison uses the same 15 folds as every logged run."
+    "This part covers the tuning that chose the submission. Round 7 swept the KNN on the 15 folds of repeated stratified 5-fold cross-validation (3 repeats) that every logged run shares: $k \\in \\{15, \\dots, 301\\}$, power $q \\in \\{0, \\dots, 32\\}$, Euclidean, Manhattan, and cosine distance, and no feature weights, NCA weights, or NCA weights to the power 1.5 (`src/kaggle/exp7.py`). Every fold fits the preprocessing and the NCA weights on its training rows only. The final KNN is then re-run live with the same folds, and the paired comparison uses the fold-by-fold differences."
 ))
 
 # [cls 135]
 cells.append(code(
     "def final_fold(dtr, ytr, dfs):\n"
-    "    model = FinalSVM().fit(dtr, ytr)\n"
-    "    # the training scores come from the fitted kernel, so the training rows are not scored twice\n"
-    "    return [model.train_decision_ if d.index.equals(dtr.index) else model.decision_function(d) for d in dfs]\n"
+    "    model = FinalKNN().fit(dtr, ytr)\n"
+    "    return [model.predict_proba(d)[:, 1] for d in dfs]\n"
     "\n"
     "X_all = train_df.drop(columns='target')\n"
     "t0 = time.time()\n"
     "cv_final = repeated_cv('cls', X_all, y_all, final_fold, n_jobs=CFG.N_JOBS, return_oof=True)\n"
-    "print(f\"final kernel: CV AUC {cv_final['cv']:.6f} (std {cv_final['std']:.5f}, train {cv_final['train']:.5f}), {time.time() - t0:.0f} s\")\n"
-    "for ref, label in [('r5_final_classification_1', 'round 5 submission (four blocks)'), ('r4_pb_en', 'round 4 Logistic Regression')]:\n"
+    "print(f\"final KNN: CV AUC {cv_final['cv']:.6f} (std {cv_final['std']:.5f}, train {cv_final['train']:.5f}), {time.time() - t0:.0f} s\")\n"
+    "for ref, label in [('r7_knn_start', \"the classmate's start (k 91, power 8, no feature weights)\"),\n"
+    "                   ('r5_knn_k15_nca', 'round 5 KNN (k 15, 1/d votes, NCA)'), ('r4_pb_en', 'round 4 Logistic Regression')]:\n"
     "    d, se = paired(dict(folds=LOG.loc[ref, 'folds']), cv_final)\n"
     "    print(f'    vs {label}: {d:+.5f} +/- {se:.5f} (2 SE), {sum(np.array(cv_final[\"folds\"]) > np.array(LOG.loc[ref, \"folds\"]))} of 15 folds better')"
 ))
 
 # [cls 136]
 cells.append(code(
-    "steps = LOG[LOG.index.str.startswith('r6_')][['cv', 'gain', 'two_se', 'wins', 'passes']]\n"
-    "print(f'{len(steps)} round 6 runs, each paired with the reference of its time')\n"
-    "display(steps.round(6))"
+    "FINAL_W = {1.0: 'nca', 1.5: 'nca1.5'}[final_val.nca_power]\n"
+    "FINAL_D = {2: 'l2', 1: 'l1', 'cos': 'cos'}[final_val.p]\n"
+    "grid = pd.DataFrame(json.loads((CFG.OUTPUT_DIR / 'experiments' / 'r7_knn_grid.json').read_text(encoding='utf-8')))\n"
+    "g = grid.mean()\n"
+    "g.index = pd.MultiIndex.from_tuples([(w, m, int(k), float(q)) for w, m, k, q in (s.split('|') for s in g.index)],\n"
+    "                                    names=['weights', 'distance', 'k', 'power'])\n"
+    "print(f'{len(g)} settings, each scored on the same 15 folds; best CV AUC per feature weighting and distance:')\n"
+    "display(g.groupby(level=['weights', 'distance']).max().unstack().round(5))\n"
+    "heat = g.xs((FINAL_W, FINAL_D), level=['weights', 'distance']).unstack('power')\n"
+    "fig, ax = plt.subplots(figsize=(10, 5))\n"
+    "im = ax.imshow(heat.values, cmap='Blues', aspect='auto', vmin=heat.values.max() - 0.004, vmax=heat.values.max())\n"
+    "for (i, j), v in np.ndenumerate(heat.values):\n"
+    "    ax.text(j, i, f'{v:.4f}', ha='center', va='center', fontsize=7)\n"
+    "ax.set_xticks(range(heat.shape[1]), [f'{q:g}' for q in heat.columns]); ax.set_yticks(range(heat.shape[0]), heat.index)\n"
+    "ax.set_xlabel('power q of the similarity vote'); ax.set_ylabel('k'); fig.colorbar(im, ax=ax, label='CV AUC')\n"
+    "ax.set_title(f'Repeated 5-fold CV AUC, {FINAL_W} feature weights, {FINAL_D} distance')\n"
+    "fig.tight_layout(); fig.savefig(CFG.FIG_DIR / 'knn_grid_k_power.png'); plt.show()\n"
+    "fine = pd.DataFrame(json.loads((CFG.OUTPUT_DIR / 'experiments' / 'r7_knn_fine.json').read_text(encoding='utf-8'))).mean()\n"
+    "print(f'fine sweep (Manhattan, k 41 to 121, power 5 to 10, NCA exponent 0.5 to 1.25): {len(fine)} settings '\n"
+    "      f'from {fine.min():.5f} to {fine.max():.5f}, best {fine.idxmax()}')"
 ))
 
 # [cls 137]
@@ -1941,8 +1886,8 @@ cells.append(code(
     "fig, ax = plt.subplots(figsize=(12, 5))\n"
     "ax.plot(order.index, order['cv'], 'o', color=CFG.REFERENCE, ms=3, label='experiment')\n"
     "ax.plot(order.index, order['cv'].cummax(), color=CFG.SCRATCH, label='best so far')\n"
-    "ax.axhline(cv_final['cv'], color=CFG.POSITIVE, ls=':', lw=1, label=f\"final kernel, live CV {cv_final['cv']:.5f}\")\n"
-    "ax.set_ylim(0.97, 0.995); ax.set_xlabel('experiment (chronological)'); ax.set_ylabel('repeated 5-fold CV AUC')\n"
+    "ax.axhline(cv_final['cv'], color=CFG.POSITIVE, ls=':', lw=1, label=f\"final KNN, live CV {cv_final['cv']:.5f}\")\n"
+    "ax.set_ylim(0.97, 0.995); ax.set_xlabel('experiment (chronological, rounds 1 to 7)'); ax.set_ylabel('repeated 5-fold CV AUC')\n"
     "ax.set_title('Classification search trajectory'); ax.legend()\n"
     "fig.tight_layout(); fig.savefig(CFG.FIG_DIR / 'kaggle_search_trajectory.png'); plt.show()"
 ))
@@ -1951,7 +1896,7 @@ cells.append(code(
 cells.append(md(
     "#### Insights\n"
     "\n"
-    "> The live 15-fold run reproduces the logged cross-validation of the final kernel (AUC 0.993321 against 0.993322 on the cached folds of the search; the final class rounds the learned NCA weights to four decimals). It beats the round 5 submission on all 15 folds (+0.00047 ± 0.00005) and the round 4 Logistic Regression by +0.00276 ± 0.00035. Training AUC is 1.0 because the local blocks can separate every training row, so the gap of 0.0067 is the whole generalization gap, close to the 0.0062 of round 4.\n\n> Round 6 logged 74 runs (table above). Four passed two paired standard errors, and three of them make the final kernel: the NCA-Laplacian weight 450 (+0.000022), the group block (+0.000051, 14 of 15 folds), and the `indeks_google` copy counted half in the linear block (+0.000021). The fourth, the copy at 0.25, passed against the kernel without the group block and failed on top of it. The search first stopped after 22 runs in a row without such a gain, among them self-training on pseudo-labelled test rows (worse), a domain block restricted to or signed by the Google index (inside the noise), and a real soft margin (worse: the exception rows carry signal for their neighbours). It resumed with new directions from the error analysis, which found the group block, and stopped again after ten runs in a row without a gain against the final kernel (group blocks on other flags, a group Laplacian block, L1-NCA weights, other group powers and block weights)."
+    "> The live 15-fold run reproduces the cached sweep exactly (AUC 0.990375, std 0.00148). It beats the classmate's starting setting by +0.00954 +/- 0.00097 and the round 5 KNN by +0.00567 +/- 0.00072, both on all 15 folds, and ties with the round 4 Logistic Regression (-0.00018 +/- 0.00058, 8 of 15 folds). Training AUC is 1.0 because every training row is its own nearest neighbour, so only the cross-validated score estimates the test performance.\n\n> The table shows where the gain comes from: Manhattan distance is the largest single step (0.9810 to 0.9888 without feature weights), NCA weights add 0.0016 on top (0.9904), and raising them to the power 1.5 adds nothing. In the heat map power 8 is the best power for every $k$; with it the AUC hardly depends on $k$ (0.9900 to 0.9904 from $k = 51$ to 301), while a plain majority vote (power 0) loses about 0.009 at $k = 91$ and powers of 24 and more let one neighbour decide. The fine sweep around the optimum is flat (192 settings between 0.98821 and 0.99040), so the classmate's $k = 91$ and power 8 stay."
 ))
 
 # [cls 139]
@@ -1970,7 +1915,7 @@ cells.append(md(
     "2. **Threshold tuned on the training split.** The threshold with the lowest total cost on 5-fold out-of-fold predictions of the training split, so the validation split stays untouched. This also corrects badly calibrated probabilities.\n"
     "3. **Class weight in training.** Every phishing row counts twice in the training loss, and the model keeps $p \\ge 0.5$. Elkan's theorem 1 shows that weighting a class by the cost ratio moves the 0.5 threshold to $1/3$. For Logistic Regression the weight changes the fitted weights, not only the threshold. Each phishing row is repeated twice, and $\\alpha$ is scaled by $n / n'$ so that the penalty keeps the same strength against the weighted loss. For Naive Bayes the class weight only multiplies the prior $P(\\text{phishing})$ by 2. The posterior odds double, which is exactly the threshold $1/3$.\n"
     "\n"
-    "Three models are used: the submitted SVM (the Kaggle model), the course Logistic Regression (L2, $\\alpha = 3 \\times 10^{-3}$), and Naive Bayes on 10 bins. The SVM gets only the Bayes threshold. Its probabilities come from Platt scaling, and refitting the combined kernel five times for out-of-fold predictions is too slow. AUC does not depend on the threshold, so the Kaggle submissions, which are probabilities scored by AUC, do not change. Cost sensitivity is a decision layer on top of the same scores."
+    "Three models are used: the final KNN (the Kaggle model), the course Logistic Regression (L2, $\\alpha = 3 \\times 10^{-3}$), and Naive Bayes on 10 bins. The KNN outputs a weighted vote share, which is not a calibrated probability, so the threshold tuned on out-of-fold predictions matters most for it. A class weight for KNN multiplies the vote of every phishing neighbour by 2, which is again the threshold $1/3$ on the unweighted share, so it is not listed separately. AUC does not depend on the threshold, so the Kaggle submissions, which are probabilities scored by AUC, do not change. Cost sensitivity is a decision layer on top of the same scores."
 ))
 
 # [cls 140]
@@ -2021,11 +1966,12 @@ cells.append(code(
 
 # [cls 141]
 cells.append(code(
-    "CS_SVM, CS_LR, CS_NB = 'SVM (submitted kernel)', 'Logistic Regression L2', 'Naive Bayes (10 bins)'\n"
-    "p_va = {CS_SVM: results['SVM submitted kernel (+ RBF on the map)']['proba'],\n"
+    "CS_KNN, CS_LR, CS_NB = 'KNN (final model)', 'Logistic Regression L2', 'Naive Bayes (10 bins)'\n"
+    "p_va = {CS_KNN: results[FINAL_NAME]['proba'],\n"
     "        CS_LR: lr_fit_predict(X_tr, y_tr, X_va),\n"
     "        CS_NB: results['NB categorical (10 bins)']['proba']}\n"
-    "p_oof = {CS_LR: oof_proba(lr_fit_predict), CS_NB: oof_proba(nb_fit_predict)}\n"
+    "p_oof = {CS_KNN: oof_proba(lambda Xa, ya, Xb: FinalKNN().fit(Xa, ya).predict_proba(Xb)[:, 1]),\n"
+    "         CS_LR: oof_proba(lr_fit_predict), CS_NB: oof_proba(nb_fit_predict)}\n"
     "t_tuned = {name: tuned_threshold(y_tr, p) for name, p in p_oof.items()}\n"
     "print('threshold tuned on the training out-of-fold predictions:', t_tuned)\n"
     "\n"
@@ -2049,7 +1995,7 @@ cells.append(code(
     "cs_table = pd.DataFrame(rows)\n"
     "base = cs_table[cs_table.approach == 'cost-insensitive, p >= 0.5'].set_index('model')['total_cost']\n"
     "cs_table['cost_change_vs_0.5'] = cs_table['total_cost'] - cs_table['model'].map(base)\n"
-    "cs_table.to_csv(CFG.FIG_DIR / 'svm-logreg-nb_cost_sensitive.csv', index=False)\n"
+    "cs_table.to_csv(CFG.FIG_DIR / 'knn-logreg-nb_cost_sensitive.csv', index=False)\n"
     "display(cs_table.round(4))\n"
     "same = np.array_equal(nb_prior_weight(p_va[CS_NB], w) >= 0.5, p_va[CS_NB] >= T_BAYES)\n"
     "print('Naive Bayes: prior weight 2 with p >= 0.5 gives the same decisions as p >= 1/3:', same)"
@@ -2057,7 +2003,7 @@ cells.append(code(
 
 # [cls 142]
 cells.append(code(
-    "styles = {CS_SVM: '-', CS_LR: '--', CS_NB: ':'}\n"
+    "styles = {CS_KNN: '-', CS_LR: '--', CS_NB: ':'}\n"
     "fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))\n"
     "for name, p in p_va.items():\n"
     "    curve = [total_cost(y_va, p, t) for t in GRID]\n"
@@ -2084,31 +2030,25 @@ cells.append(code(
     "ax2.set_xticks(range(len(names)), names); ax2.set_ylabel('total cost on validation (FP + 2 FN)')\n"
     "ax2.set_ylim(0, 1.4 * cs_table['total_cost'].max())\n"
     "ax2.set_title('Total cost per approach'); ax2.legend(fontsize=8)\n"
-    "fig.tight_layout(); fig.savefig(CFG.FIG_DIR / 'svm-logreg-nb_cost_sensitive.png'); plt.show()\n"
+    "fig.tight_layout(); fig.savefig(CFG.FIG_DIR / 'knn-logreg-nb_cost_sensitive.png'); plt.show()\n"
     "\n"
     "fig, axes = plt.subplots(1, 2, figsize=(12, 5))\n"
-    "for ax, (t, label) in zip(axes, [(0.5, 'p >= 0.5 (cost-insensitive)'), (T_BAYES, 'p >= 1/3 (cost-sensitive)')]):\n"
-    "    cm = confusion_matrix(y_va, (p_va[CS_SVM] >= t).astype(int), labels=[0, 1])\n"
+    "for ax, (t, label) in zip(axes, [(0.5, 'p >= 0.5 (cost-insensitive)'), (t_tuned[CS_KNN], 'threshold tuned on training OOF')]):\n"
+    "    cm = confusion_matrix(y_va, (p_va[CS_KNN] >= t).astype(int), labels=[0, 1])\n"
     "    ax.imshow(cm, cmap='Blues')\n"
     "    for (r, c), v in np.ndenumerate(cm):\n"
     "        ax.text(c, r, v, ha='center', va='center', color='white' if v > cm.max() / 2 else CFG.REFERENCE, fontsize=12)\n"
     "    ax.set_xticks([0, 1], ['legitimate', 'phishing']); ax.set_yticks([0, 1], ['legitimate', 'phishing'])\n"
     "    ax.set_xlabel('predicted'); ax.set_ylabel('actual')\n"
-    "    ax.set_title(f'{CS_SVM}, {label}\\ncost {C_FP * cm[0, 1] + C_FN * cm[1, 0]} (FP {cm[0, 1]}, FN {cm[1, 0]})')\n"
-    "fig.tight_layout(); fig.savefig(CFG.FIG_DIR / 'svm_cost_sensitive_confusion.png'); plt.show()"
+    "    ax.set_title(f'{CS_KNN}, {label}\\ncost {C_FP * cm[0, 1] + C_FN * cm[1, 0]} (FP {cm[0, 1]}, FN {cm[1, 0]})')\n"
+    "fig.tight_layout(); fig.savefig(CFG.FIG_DIR / 'knn_cost_sensitive_confusion.png'); plt.show()"
 ))
 
 # [cls 143]
 cells.append(md(
     "#### Insights\n"
     "\n"
-    "> Moving the threshold leaves AUC unchanged, because the ranking is the same. It moves errors from FN to FP: recall rises and precision falls. Every FN removed saves 2 and every FP added costs 1, so the total cost drops as long as each threshold step removes more than half an FN per FP it adds. The cost curve on the left is flat near its minimum, so thresholds a little away from the best one cost almost the same.\n"
-    "\n"
-    "> The Bayes threshold $1/3$ assumes calibrated probabilities. The SVM is calibrated by Platt scaling and Logistic Regression by the log-loss. Naive Bayes counts correlated URL features several times, which pushes its probabilities toward 0 and 1, so fewer rows lie between $1/3$ and $0.5$ and moving the threshold changes fewer decisions. The threshold tuned on out-of-fold predictions does not assume calibration, but it is estimated from noisy training folds, so it does not always beat $1/3$ on the validation split. Weighting the Naive Bayes prior by 2 gives exactly the same decisions as $p \\ge 1/3$, as Elkan's theorem predicts (checked above).\n"
-    "\n"
-    "> For Logistic Regression, weighting the phishing rows in training changes the fitted weights, not only the cut-off. The table shows whether retraining gains anything over moving the threshold of the unweighted model.\n"
-    "\n"
-    "> For GOATBANGET™ the recommendation is to keep the submitted SVM scores and flag a URL as phishing when $P(\\text{phishing}) \\ge 1/3$. If the cost ratio changes later, only the threshold $C_{FP} / (C_{FP} + C_{FN})$ needs to change, with no retraining."
+    "> Moving the threshold leaves AUC unchanged and trades False Negatives for False Positives. For the final KNN the total cost falls from 127 at $p \\ge 0.5$ to 108 at the Bayes threshold $1/3$ and to 105 at the threshold 0.295 tuned on the training out-of-fold predictions: recall rises from 0.939 to 0.968 while precision falls from 0.963 to 0.936. A weighted vote share is not a calibrated probability, so the tuned threshold helps the KNN most.\n\n> Logistic Regression is calibrated by its log-loss and already has the lowest cost at 0.5 (109). The threshold $1/3$, the tuned threshold 0.325, and class weight 2 in training all stay at 109 to 110, because each False Negative they remove costs about two new False Positives. Naive Bayes counts correlated URL features several times and is the costliest model (311 at 0.5); the threshold $1/3$ cuts its cost to 288, with exactly the decisions of a prior weighted by 2, as Elkan's theorem predicts (checked above).\n\n> For GOATBANGET™ the recommendation is to keep the submitted KNN scores and flag a URL as phishing when its weighted vote share is at least about 0.3 (tuned on training folds), or $1/3$ by the Bayes rule. If the cost ratio changes later, only the threshold $C_{FP} / (C_{FP} + C_{FN})$ needs to change, with no retraining."
 ))
 
 # [cls 144]
@@ -2136,16 +2076,14 @@ cells.append(code(
     "sk['LR ElasticNet (alpha 3e-3, 5% L1)'] = LogisticRegression(penalty='elasticnet', l1_ratio=0.05, C=1 / (3e-3 * n), solver='saga', max_iter=5000, random_state=CFG.SEED).fit(Ltr, y_tr).predict_proba(Lva)[:, 1]\n"
     "sk['NB categorical (10 bins)'] = CategoricalNB(alpha=1.0, min_categories=11).fit(np.nan_to_num(Ntr, nan=0).astype(int), y_tr).predict_proba(np.nan_to_num(Nva, nan=0).astype(int))[:, 1]\n"
     "sk['NB Gaussian (log1p)'] = GaussianNB().fit(np.nan_to_num(gprep.transform(X_tr), nan=0), y_tr).predict_proba(np.nan_to_num(gprep.transform(X_va), nan=0))[:, 1]\n"
-    "# SVC with the same kernel and C: the combined kernel is passed as a precomputed matrix (sigmoid of the decision\n"
-    "# value, so p >= 0.5 is the SVM decision rule)\n"
-    "m_svm = svm_models['SVM submitted kernel (+ RBF on the map)']\n"
-    "K_tr, K_va = kernel(Str, Str, m_svm.blocks_), kernel(Sva, Str, m_svm.blocks_)\n"
-    "sk['SVM submitted kernel (+ RBF on the map)'] = 1 / (1 + np.exp(-SkSVC(C=0.01, kernel='precomputed').fit(K_tr, y_tr).decision_function(K_va)))\n"
-    "zc = nca_b['cols']\n"
-    "sk['SVM RBF kernel on z, C=10, gamma=0.003'] = 1 / (1 + np.exp(-SkSVC(C=10.0, kernel='rbf', gamma=0.003).fit(Str[:, zc], y_tr).decision_function(Sva[:, zc])))\n"
     "sk['KNN k=15 (Euclidean, distance-weighted)'] = KNeighborsClassifier(15, weights='distance').fit(Ztr, y_tr).predict_proba(Zva)[:, 1]\n"
     "w_k = knn_models['KNN k=15, NCA feature weights'].w_\n"
     "sk['KNN k=15, NCA feature weights'] = KNeighborsClassifier(15, weights='distance').fit(Ztr * w_k, y_tr).predict_proba(Zva * w_k)[:, 1]\n"
+    "# the final KNN: the same NCA-scaled matrix, k, and Minkowski distance, and the vote weight s^q as a callable\n"
+    "Ftr, Fva = (final_val.prep_.transform(X) * final_val.knn_.w_ for X in (X_tr, X_va))\n"
+    "q = final_val.power\n"
+    "sk[FINAL_NAME] = KNeighborsClassifier(final_val.k, p=final_val.p, weights=lambda d: (1 / (1 + d)) ** q,\n"
+    "                                      algorithm='brute').fit(Ftr, y_tr).predict_proba(Fva)[:, 1]\n"
     "\n"
     "comp = pd.DataFrame({name: {'scratch AUC': results[name]['auc'], 'sklearn AUC': roc_auc_score(y_va, p),\n"
     "                            'scratch acc': results[name]['acc'], 'sklearn acc': accuracy_score(y_va, p >= 0.5)}\n"
@@ -2167,7 +2105,7 @@ cells.append(md(
     "\n"
     "> The Logistic Regression pairs agree to the fourth decimal because both minimize the same convex objective, which also confirms that our gradient descent converges. The Naive Bayes pairs differ only through missing values: ours drops a missing feature from the product, while scikit-learn needs them filled in.\n"
     "\n"
-    "> The SVM pairs agree closely: scikit-learn's `SVC` solves the same dual with the same kernel matrix and $C$ (LIBSVM's SMO), so the remaining differences come from the stopping tolerance and, for our model, the Platt sigmoid, which does not change the ranking. The KNN pairs give the same neighbours and votes, so the same scores.\n"
+    "> The KNN pairs, the final KNN included, give the same neighbours and votes, so the same scores: `KNeighborsClassifier` accepts the vote weight $s^q$ as a function of the distance, and the NCA weights enter both as the same column scaling.\n"
     "\n"
     "> The two trees end close in AUC, but they get there differently. scikit-learn grows a CART-style tree with information gain and prunes by cost complexity, while ours uses gain ratio, the MDL threshold correction, fractional cases for missing values, and error-based pruning. On this split, our Laplace leaves give the better accuracy at 0.5 and the scikit-learn tree the slightly better AUC."
 ))
@@ -2189,8 +2127,7 @@ cells.append(md(
 # [cls 150]
 cells.append(code(
     "to_save = {'c45': (tree, Tva), 'logreg_l2': (lr_models['LR L2 (alpha 3e-3)'], Lva), 'naive_bayes': (nb_cat, Nva),\n"
-    "           'svm_nca': (svm_models['SVM submitted kernel (+ RBF on the map)'], Sva), 'knn_nca': (knn_models['KNN k=15, NCA feature weights'], Zva),\n"
-    "           'svm_final': (final_val, X_va)}\n"
+    "           'knn_nca': (knn_models['KNN k=15, NCA feature weights'], Zva), 'knn_final': (final_val, X_va)}\n"
     "for name, (model, Xcheck) in to_save.items():\n"
     "    path = CFG.MODEL_DIR / f'classification_{name}.pkl'\n"
     "    model.save(path)\n"
@@ -2210,7 +2147,7 @@ cells.append(md(
 
 # [cls 152]
 cells.append(md(
-    "The final pipeline and model are fitted on the original training set, and the test set is only transformed. The submission comes from one from-scratch SVM with the eight-block kernel of Modeling and Validation, fitted with `BLAS_THREADS` math threads, the same setting as `python -m src.kaggle.submit_final cls`. The SHA-256 of the written file is compared with the hash of the file that was uploaded to Kaggle (`output/submissions/submitted.json`), so this run proves that it reproduces the submission byte for byte."
+    "The final pipeline and model are fitted on the original training set, and the test set is only transformed. The submission comes from the final KNN of Modeling and Validation, fitted with `BLAS_THREADS` math threads, the same setting as `python -m src.kaggle.submit_final cls`. The SHA-256 of the written file is compared with the hash of the file that was uploaded to Kaggle (`output/submissions/submitted.json`), so this run proves that it reproduces the submission byte for byte."
 ))
 
 # [cls 153]
@@ -2218,7 +2155,7 @@ cells.append(code(
     "X_full, y_full = train_df.drop(columns='target'), train_df['target'].values\n"
     "t0 = time.time()\n"
     "with threadpool_limits(limits=CFG.BLAS_THREADS):\n"
-    "    final_model = FinalSVM().fit(X_full, y_full)\n"
+    "    final_model = FinalKNN().fit(X_full, y_full)\n"
     "    proba_test = final_model.predict_proba(test_df)[:, 1]\n"
     "path, digest = write('classification_final', 'cls', proba_test, test_df, sample_df)\n"
     "uploaded = json.loads((CFG.SUB_DIR / 'submitted.json').read_text(encoding='utf-8'))[path.name]\n"
@@ -2241,25 +2178,25 @@ cells.append(md(
 
 # [cls 155]
 cells.append(md(
-    "The analysis supports each step taken in this notebook. It uses the out-of-fold decision values of the final kernel from the 15-fold run in Improvements, so every training row is scored by a model that never saw it, three times (one per repeat). It looks at where the errors sit, which segments are harder, how the learned shapes look, and whether the test predictions behave like the validation ones."
+    "The analysis supports each step taken in this notebook. It uses the out-of-fold probabilities of the final KNN from the 15-fold run in Improvements, so every training row is scored by a model that never saw it, three times (one per repeat). It looks at where the errors sit, which segments are harder, and whether the test predictions behave like the validation ones."
 ))
 
 # [cls 156]
 cells.append(code(
     "oof = cv_final['oof']\n"
     "dec = oof.mean(1)\n"
-    "cm = confusion_matrix(y_all, (oof[:, 0] >= 0).astype(int))\n"
+    "cm = confusion_matrix(y_all, (oof[:, 0] >= 0.5).astype(int))\n"
     "fig, axes = plt.subplots(1, 2, figsize=(12, 5))\n"
     "axes[0].imshow(cm, cmap='Blues')\n"
     "for (i, j), v in np.ndenumerate(cm):\n"
     "    axes[0].text(j, i, str(v), ha='center', va='center', fontsize=12, color='white' if v > cm.max() / 2 else CFG.REFERENCE)\n"
     "axes[0].set_xticks([0, 1], ['legitimate', 'phishing']); axes[0].set_yticks([0, 1], ['legitimate', 'phishing'])\n"
-    "axes[0].set_xlabel('predicted (decision >= 0)'); axes[0].set_ylabel('actual'); axes[0].set_title('Out-of-fold confusion matrix, repeat 1')\n"
+    "axes[0].set_xlabel('predicted (p >= 0.5)'); axes[0].set_ylabel('actual'); axes[0].set_title('Out-of-fold confusion matrix, repeat 1')\n"
     "axes[1].hist(dec[y_all == 0], bins=60, alpha=.6, color=CFG.NEGATIVE, label='legitimate')\n"
     "axes[1].hist(dec[y_all == 1], bins=60, alpha=.6, color=CFG.POSITIVE, label='phishing')\n"
-    "axes[1].set_yscale('log'); axes[1].set_xlabel('out-of-fold SVM decision value (mean of 3 repeats)'); axes[1].set_title('Score distribution by class'); axes[1].legend()\n"
-    "fig.tight_layout(); fig.savefig(CFG.FIG_DIR / 'svm_error_analysis.png'); plt.show()\n"
-    "print(f'out-of-fold accuracy at decision 0 (repeat 1): {np.trace(cm) / cm.sum():.4f}')"
+    "axes[1].set_yscale('log'); axes[1].set_xlabel('out-of-fold P(phishing), mean of 3 repeats'); axes[1].set_title('Score distribution by class'); axes[1].legend()\n"
+    "fig.tight_layout(); fig.savefig(CFG.FIG_DIR / 'knn_error_analysis.png'); plt.show()\n"
+    "print(f'out-of-fold accuracy at p = 0.5 (repeat 1): {np.trace(cm) / cm.sum():.4f}')"
 ))
 
 # [cls 157]
@@ -2295,38 +2232,6 @@ cells.append(code(
     "pd.DataFrame(rows).round(4)"
 ))
 
-# [cls 158]
-cells.append(code(
-    "prep_pb = final_model.pb_\n"
-    "coef_lin = pd.Series(final_model.ref_[0].T.astype(float) @ final_model.coef_, index=prep_pb.names_)\n"
-    "fig, axes = plt.subplots(1, 2, figsize=(12, 5))\n"
-    "for ax, feat in zip(axes, ['jumlah_hyperlink', 'usia_domain']):\n"
-    "    thr = coef_lin[[n for n in prep_pb.names_ if n.startswith(f'thr_{feat}_')]].values\n"
-    "    thr_ix = coef_lin[[n for n in prep_pb.names_ if n.startswith(f'indeks_google*thr_{feat}_')]].values\n"
-    "    edges = prep_pb.edges_[feat]\n"
-    "    ax.step(edges, np.cumsum(thr), where='post', color=CFG.SCRATCH, label='indeks_google = 0')\n"
-    "    ax.step(edges, np.cumsum(thr + thr_ix), where='post', color=CFG.REFERENCE, label='indeks_google = 1')\n"
-    "    ax.legend()\n"
-    "    ax.set_title(f'Learned shape of {feat} (linear block)'); ax.set_xlabel(f'{feat} (log1p scale)' if feat in prep_pb.log_cols_ else feat)\n"
-    "    ax.set_ylabel('contribution to the decision value')\n"
-    "fig.tight_layout(); fig.savefig(CFG.FIG_DIR / 'svm_learned_shapes.png'); plt.show()"
-))
-
-# [cls 158b] learned metrics of the group block
-cells.append(code(
-    "# feature weights of the group block (NCA inside each indeks_google group) against the pooled NCA metric\n"
-    "z_names = np.asarray(final_model.z_.names_)[np.asarray(final_model.z_.kinds_) == 'raw']\n"
-    "group_w = pd.DataFrame({f'indeks_google = {g}': th / th.sum() for g, th in final_model.seg_theta_.items()}, index=z_names)\n"
-    "pooled_w = final_model.theta_ ** final_model.power\n"
-    "group_w['pooled'] = pooled_w / pooled_w.sum()\n"
-    "for col in group_w.columns[:2]:\n"
-    "    print(f'{col}: largest weights', group_w[col].nlargest(5).round(3).to_dict())\n"
-    "print('pooled: largest weights', group_w['pooled'].nlargest(5).round(3).to_dict())\n"
-    "log_w = np.log(group_w.clip(lower=1e-6))  # weights rounded to zero would give log 0\n"
-    "print(f\"log-weight correlation: group 0 vs group 1 {log_w.iloc[:, 0].corr(log_w.iloc[:, 1]):.2f}, \"\n"
-    "      f\"group 0 vs pooled {log_w.iloc[:, 0].corr(log_w['pooled']):.2f}, group 1 vs pooled {log_w.iloc[:, 1].corr(log_w['pooled']):.2f}\")"
-))
-
 # [cls 159]
 cells.append(code(
     "print('largest train/test KS shifts:', quality['ks_train_vs_test'].sort_values(ascending=False).head(5).round(4).to_dict())\n"
@@ -2340,7 +2245,7 @@ cells.append(code(
 cells.append(md(
     "#### Insights\n"
     "\n"
-    "> Errors concentrate on few rows: the 100 hardest training rows carry 39% of all misordered pairs and the 400 hardest 66%. Most of them are genuine exceptions. Of the 100 hardest rows, 38 share a domain record with other training rows, and for half of those the other URLs of the domain mostly carry the opposite label, which no domain-level feature can explain. Unindexed URLs stay the hardest segment (AUC 0.9787 against 0.9880 for indexed ones, half of the rank loss for 46% of the rows), followed by pages without links (0.9810). Rows with missing values or a missing domain age rank as well as the rest (0.9935 and 0.9922), which supports imputing them instead of building separate models, and URLs on a domain the training set already knows rank best (0.9956), the gain the domain block was built for.\n\n> The group block learns other feature weights in the two `indeks_google` groups: without an index the largest go to `favicon_eksternal`, `jumlah_tanda_hubung`, `domain_di_merek`, and `kata_terpendek_mentah` (0.050 to 0.053 of the total), with an index to `panjang_hostname`, `domain_dengan_copyright`, `jumlah_tanda_hubung`, and `lalu_lintas_web` (0.038 to 0.044), while the pooled metric leads with `durasi_registrasi_domain`. The log weights of the two groups correlate at 0.68 (0.77 and 0.82 with the pooled metric), so the pooled metric is a compromise between two notions of closeness, and the group block adds the one of each group.\n\n> The learned shapes of the linear block follow the nonlinear per-feature curves of the EDA. Test predictions behave like the validation ones: mean predicted probability 0.4925 against 0.4977 and about the same share of confident predictions (0.930 against 0.920). The slightly lower phishing prediction on test follows its lower `indeks_google` rate (0.524 against 0.536)."
+    "> Errors concentrate on few rows: the 25 hardest training rows carry 16% of all misordered pairs, the 100 hardest 35%, and the 400 hardest 62%. Of the 100 hardest rows, 32 share a domain record with other training rows, and for 41% of those the other URLs of the domain mostly carry the opposite label, so they are exceptions that no neighbour vote can fix. Unindexed URLs are the hardest segment (AUC 0.9673 against 0.9835 with an index, 52% of the rank loss for 46% of the rows), followed by pages without links (0.9737) and a missing domain age (0.9849). Rows with missing values rank as well as the rest (0.9912 against 0.9906), which supports median imputation with indicators, and URLs on a domain the training set already knows rank best (0.9951).\n\n> Test predictions behave like the validation ones: mean predicted probability 0.4878 against 0.4898, about the same share of confident predictions (0.740 against 0.730), and a largest train/test KS shift of only 0.026. The cross-validated AUC should therefore carry over, as the public score (0.99110, CV 0.99037) confirms."
 ))
 
 # ---------------------------------------------------------------------------
