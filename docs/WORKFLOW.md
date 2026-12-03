@@ -40,7 +40,7 @@ No branch is created ahead of time. The owner creates each branch from the lates
 | `chore/project-setup` | Riantama | S-01 starts | S-01 is done |
 | `feat/validation` | Riantama | D-06 starts | D-06 is done |
 | `feat/data-pipeline` | Riantama | D-01 starts | D-01 to D-05 are done |
-| `feat/svm` | Riantama | V-01 starts | V-01 and V-02 are done |
+| `feat/svm` | Riantama | V-01 starts | V-01 and V-02 are done (merged 2026-12-01; the SVM was removed on 2026-12-03, Q-16) |
 | `feat/knn` | Riantama | KN-01 starts | KN-01 and KN-02 are done |
 | `feat/kaggle-classification` | Riantama | Already exists (K-01 to K-03, merged in pull request #10). Update it from `main` before K-04 starts | K-04 is done |
 | `feat/notebook-integration` | Riantama | N-01 starts | N-01 is done |

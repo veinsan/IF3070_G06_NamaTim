@@ -68,7 +68,7 @@ The rule above does not say what goes in `<algorithm>` when a file shows no sing
 | --- | --- | --- |
 | `eda` | Data understanding, before any model | `eda_target_distribution.png` |
 | `all` | Every model of the task in one figure or table | `all_roc_validation.png` |
-| `<algo1>-<algo2>` | A few named algorithms, joined with a hyphen so the first underscore still ends the algorithm part | `svm-knn_sklearn_comparison.png` |
+| `<algo1>-<algo2>` | A few named algorithms, joined with a hyphen so the first underscore still ends the algorithm part | `knn-logreg-nb_cost_sensitive.png` |
 | `kaggle` | The Kaggle pipeline as a whole, such as the experiment search | `kaggle_search_trajectory.png` |
 
 Mapping applied to the files that did not follow the rule (all written by Riantama's sections):
@@ -79,8 +79,6 @@ Mapping applied to the files that did not follow the rule (all written by Rianta
 | `output/classification/models_roc_validation.png` | `output/classification/all_roc_validation.png` | Classification notebook, Model Evaluation |
 | `output/classification/search_trajectory.png` | `output/classification/kaggle_search_trajectory.png` | Classification notebook, Improvements |
 | `output/classification/eda_univariate_auc.png` | No change: follows the rule with `eda` | Classification notebook, Explore Data |
-| `output/classification/svm_knn_sklearn_comparison.png` | `output/classification/svm-knn_sklearn_comparison.png` | Classification notebook, course SVM and KNN comparison |
-| `output/classification/svm_knn_sklearn_comparison.csv` | `output/classification/svm-knn_sklearn_comparison.csv` | Same cell (also named in `TODO.md`, V-02) |
 | `output/regression/eda_relations.png` | No change: follows the rule with `eda` | Regression notebook, Explore Data |
 | `output/regression/target_distribution.png` | `output/regression/eda_target_distribution.png` | Regression notebook, Class Balance |
 | `output/regression/search_trajectory.png` | `output/regression/kaggle_search_trajectory.png` | Regression notebook, Improvements |
@@ -96,7 +94,7 @@ Every figure below is written by a final notebook, so a fresh run reproduces it 
 | Problem description (R-01) | `classification/eda_univariate_auc.png`, `eda_rate_per_bin.png`, `eda_mutual_information.png`, `eda_correlation_clusters.png`, `eda_pca_by_class.png`, `eda_missing_vs_target.png`, `eda_duplicates_overlap.png` | Exist |
 | Problem description (R-01) | `regression/eda_target_distribution.png`, `eda_relations.png`, `eda_rating_per_bin.png`, `eda_correlation_ratio.png`, `eda_correlation_clusters.png`, `eda_pca_by_rating.png`, `eda_missing_vs_target.png`, `eda_potential_noise.png`, `eda_price_vs_rating.png`, `eda_duplicates_overlap.png` | Exist |
 | Kaggle (R-01) | `classification/kaggle_search_trajectory.png`, `regression/kaggle_search_trajectory.png` | Exist |
-| Kaggle (R-01) | `classification/all_roc_validation.png`, `classification/svm_error_analysis.png`, `classification/svm_learned_shapes.png`, `regression/kaggle_error_by_segment.png` | Exist |
+| Kaggle (R-01) | `classification/all_roc_validation.png`, `classification/knn_grid_k_power.png`, `classification/knn_error_analysis.png`, `classification/kaggle_search_trajectory.png`, and the regression figures of `src/notebook_regression.ipynb` | Exist |
 | Comparison with libraries, classification summary (R-01 or R-06) | `classification/all_sklearn_comparison_auc.png` | Exists |
 | DTL (R-02) | `classification/c45_sklearn_comparison.png` | Exists (T-04) |
 | DTL bonus (R-02) | `classification/c45_tree_top5.png`, `classification/c45_tree_top15.png` | Exist (T-05) |
@@ -105,11 +103,11 @@ Every figure below is written by a final notebook, so a fresh run reproduces it 
 | Logistic Regression bonus (R-03) | `classification/logreg_optimizer_adam.png` | Exists (L-05) |
 | Naive Bayes (R-04) | `classification/nb_sklearn_comparison.png` | Exists (B-02) |
 | Naive Bayes bonus (R-04) | `classification/nb_graph.png`, `classification/nb_optimizer_lbfgs.png` | Exist (B-03, B-04) |
-| Cost-sensitive (R-04) | `classification/svm-logreg-nb_cost_sensitive.png`, `classification/svm_cost_sensitive_confusion.png` | Exist (C-01) |
+| Cost-sensitive (R-04) | `classification/knn-logreg-nb_cost_sensitive.png`, `classification/knn_cost_sensitive_confusion.png` | Exist (C-01) |
 | Linear Regression (R-05) | `regression/linreg_comparison_sklearn.png`, `regression/linreg_pred_vs_actual_residuals.png` | Exist |
 | Linear Regression (R-05) | `regression/linreg_training_loss.png`, `regression/linreg_batch_vs_minibatch_loss.png` | Exist |
 | Linear Regression bonus (R-05) | `regression/linreg_optimizer_nesterov.png` | Exists |
-| SVM and KNN (R-07) | `classification/svm-knn_sklearn_comparison.png`, `classification/svm_nca_weights.png` | Exist |
+| KNN (R-07) | `classification/knn_sklearn_comparison.csv`, `classification/knn_final_vote_and_weights.png`, `classification/knn_grid_k_power.png` | Exist |
 
 `classification/logreg_training_loss.png` belongs to the Kaggle Logistic Regression, not to the course version (L-01). To avoid a clash, the course version's figures could use `logreg_course_<content>`, as the saved models already do (`classification_knn_course.pkl`).
 
