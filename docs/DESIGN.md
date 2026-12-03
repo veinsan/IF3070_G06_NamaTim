@@ -58,9 +58,9 @@ Use `figure.single` for one plot and `figure.wide` for two plots side by side, w
 
 Save files as `output/<task>/<algorithm>_<content>.<ext>`, where `<task>` is `classification` or `regression`. Example: `output/regression/linreg_residuals.png`.
 
-## Proposed Naming for EDA and Multi-Model Files
+## Naming for EDA and Multi-Model Files
 
-> **Proposal, awaiting group approval (X-04, 2026-12-02).** Nothing has been renamed. The files are written by the final notebooks, so the rename happens in the final run after every owner's section is in (N-01), together with the `savefig` and `to_csv` paths. Until then the current names stay.
+> **Applied 2026-12-03 (X-04, N-01).** The final notebooks write the new names below (`savefig` and `to_csv` paths in the builders), and the files with the old names were removed from `output/`. New EDA figures of the final notebooks follow the same rule (`eda_<content>`), and the Kaggle model's figures use `kaggle_<content>` or the algorithm name (`svm_<content>`).
 
 The rule above does not say what goes in `<algorithm>` when a file shows no single algorithm. Proposed values for that slot:
 
@@ -71,7 +71,7 @@ The rule above does not say what goes in `<algorithm>` when a file shows no sing
 | `<algo1>-<algo2>` | A few named algorithms, joined with a hyphen so the first underscore still ends the algorithm part | `svm-knn_sklearn_comparison.png` |
 | `kaggle` | The Kaggle pipeline as a whole, such as the experiment search | `kaggle_search_trajectory.png` |
 
-Mapping for the files that do not follow the rule yet (all written by Riantama's sections):
+Mapping applied to the files that did not follow the rule (all written by Riantama's sections):
 
 | Current file | Proposed file | Written by |
 | --- | --- | --- |
@@ -87,31 +87,29 @@ Mapping for the files that do not follow the rule yet (all written by Riantama's
 
 Out of scope: `output/eda/`, `output/experiments/`, `output/models/`, and `output/submissions/` are working outputs of `src/kaggle/` scripts and the notebooks, read back by notebooks or named in `KAGGLE.md` and `TODO.md`, so they keep their names. If the report needs a figure from `output/eda/`, it is regenerated in a final notebook under `output/<task>/eda_<content>.png` instead of renaming the script output.
 
-### Proposed figures for the report
+### Figures for the report
 
-Also a proposal. Only figures that a final notebook writes are listed, so every report figure can be reproduced by a fresh run. Names use the proposed rule. Rows marked *not yet* are names proposed for figures that do not exist yet; their owners may choose differently.
+Every figure below is written by a final notebook, so a fresh run reproduces it (status after the 2026-12-03 freeze run).
 
 | Report part (task) | Figure | Status |
 | --- | --- | --- |
-| Problem description (R-01) | `classification/eda_univariate_auc.png` | Exists |
-| Problem description (R-01) | `regression/eda_target_distribution.png` | Exists as `target_distribution.png` |
-| Problem description (R-01) | `regression/eda_relations.png` | Exists |
-| Kaggle (R-01) | `classification/kaggle_search_trajectory.png`, `regression/kaggle_search_trajectory.png` | Exist as `search_trajectory.png` |
-| Kaggle (R-01) | `classification/all_roc_validation.png` | Exists as `models_roc_validation.png` |
-| Kaggle (R-01) | `classification/svm_error_analysis.png` | Exists |
-| Comparison with libraries, classification summary (R-01 or R-06) | `classification/all_sklearn_comparison_auc.png` | Exists as `comparison_sklearn_auc.png` |
-| DTL (R-02) | `classification/c45_sklearn_comparison.png` | *Not yet* (T-04) |
-| DTL bonus (R-02) | `classification/c45_tree_top<N>.png` | *Not yet* (T-05) |
-| Logistic Regression (R-03) | `classification/logreg_sklearn_comparison.png` | *Not yet* (L-03) |
-| Logistic Regression bonus (R-03) | `classification/logreg_loss_contour.mp4` | *Not yet* (L-04) |
-| Logistic Regression bonus (R-03) | `classification/logreg_optimizer_<method>.png` | *Not yet* (L-05) |
-| Naive Bayes (R-04) | `classification/nb_sklearn_comparison.png` | *Not yet* (B-02) |
-| Naive Bayes bonus (R-04) | `classification/nb_graph.png`, `classification/nb_optimizer_<method>.png` | *Not yet* (B-03, B-04) |
-| Cost-sensitive (R-04) | `classification/<algorithm>_cost_sensitive.png` | *Not yet* (C-01) |
+| Problem description (R-01) | `classification/eda_univariate_auc.png`, `eda_rate_per_bin.png`, `eda_mutual_information.png`, `eda_correlation_clusters.png`, `eda_pca_by_class.png`, `eda_missing_vs_target.png`, `eda_duplicates_overlap.png` | Exist |
+| Problem description (R-01) | `regression/eda_target_distribution.png`, `eda_relations.png`, `eda_rating_per_bin.png`, `eda_correlation_ratio.png`, `eda_correlation_clusters.png`, `eda_pca_by_rating.png`, `eda_missing_vs_target.png`, `eda_potential_noise.png`, `eda_price_vs_rating.png`, `eda_duplicates_overlap.png` | Exist |
+| Kaggle (R-01) | `classification/kaggle_search_trajectory.png`, `regression/kaggle_search_trajectory.png` | Exist |
+| Kaggle (R-01) | `classification/all_roc_validation.png`, `classification/svm_error_analysis.png`, `classification/svm_learned_shapes.png`, `regression/kaggle_error_by_segment.png` | Exist |
+| Comparison with libraries, classification summary (R-01 or R-06) | `classification/all_sklearn_comparison_auc.png` | Exists |
+| DTL (R-02) | `classification/c45_sklearn_comparison.png` | Exists (T-04) |
+| DTL bonus (R-02) | `classification/c45_tree_top5.png`, `classification/c45_tree_top15.png` | Exist (T-05) |
+| Logistic Regression (R-03) | `classification/logreg_sklearn_comparison.png` | Exists (L-03) |
+| Logistic Regression bonus (R-03) | `classification/logreg_loss_contour.mp4` | Exists (L-04) |
+| Logistic Regression bonus (R-03) | `classification/logreg_optimizer_adam.png` | Exists (L-05) |
+| Naive Bayes (R-04) | `classification/nb_sklearn_comparison.png` | Exists (B-02) |
+| Naive Bayes bonus (R-04) | `classification/nb_graph.png`, `classification/nb_optimizer_lbfgs.png` | Exist (B-03, B-04) |
+| Cost-sensitive (R-04) | `classification/svm-logreg-nb_cost_sensitive.png`, `classification/svm_cost_sensitive_confusion.png` | Exist (C-01) |
 | Linear Regression (R-05) | `regression/linreg_comparison_sklearn.png`, `regression/linreg_pred_vs_actual_residuals.png` | Exist |
 | Linear Regression (R-05) | `regression/linreg_training_loss.png`, `regression/linreg_batch_vs_minibatch_loss.png` | Exist |
 | Linear Regression bonus (R-05) | `regression/linreg_optimizer_nesterov.png` | Exists |
-| SVM and KNN (R-07) | `classification/svm-knn_sklearn_comparison.png` | Exists as `svm_knn_sklearn_comparison.png` |
+| SVM and KNN (R-07) | `classification/svm-knn_sklearn_comparison.png`, `classification/svm_nca_weights.png` | Exist |
 
 `classification/logreg_training_loss.png` belongs to the Kaggle Logistic Regression, not to the course version (L-01). To avoid a clash, the course version's figures could use `logreg_course_<content>`, as the saved models already do (`classification_knn_course.pkl`).
 
