@@ -67,7 +67,7 @@ The work is graded on mandatory items plus up to 20 bonus points. Five people sh
 - **FR-12** Linear Regression is compared with scikit-learn `LinearRegression`, `Ridge`, and `Lasso` using at least MAE, RMSE, and R², with visualizations such as predicted versus actual and a residual plot.
 - **FR-13** Every model can be saved to a file and loaded back.
 - **FR-14** At least one Kaggle submission exists for each competition, and the notebook reproduces it. Each file has columns `id,target` with every test `id` exactly once. Classification `target` is a phishing probability, regression `target` is a rating (`KAGGLE.md` section 2).
-- **FR-18** SVM from scratch, following lectures [17] to [19]: soft margin with penalty `C`, dual form with linear, polynomial, and RBF kernels, and a cited from-scratch solver. Added 2026-11-28 (Q-10).
+- **FR-18** SVM from scratch: added 2026-11-28 (Q-10), dropped 2026-12-03 because the assistants answered that SVM is not an allowed Kaggle model (Q-16). The code and its notebook sections were removed.
 - **FR-19** KNN from scratch, following lecture [4] and [21]: Euclidean, Manhattan, and Minkowski distance, majority and distance-weighted voting, `k` chosen on validation data. Added 2026-11-28.
 - **FR-20** FR-18 and FR-19 are compared with scikit-learn `SVC` and `KNeighborsClassifier`, and both can be Kaggle classification models.
 
@@ -107,3 +107,4 @@ The spec also lists "Plis baca lorenya" for 100 obrigado. It carries no points. 
   - 2026-11-13 — C4.5 chosen for DTL. Logistic Regression chosen over KNN. Riantama owns the data pipeline and both Kaggle competitions. Project documents are written in English.
   - 2026-11-16 — Kaggle competitions opened. Q-01 answered: binary phishing classification and player rating regression. `KAGGLE.md` added.
   - 2026-11-28 — An assistant said SVM from scratch is expected because it is in the references (Q-10). The scope now covers every algorithm in the reference list: SVM and KNN join Logistic Regression. Riantama owns both. Any algorithm a reference explains may be a Kaggle model, for classification and regression, except ensembles.
+  - 2026-12-03 — The assistants answered (Q-16): the Kaggle models are only KNN, DTL, Logistic Regression, Naive Bayes, and Linear Regression from scratch, SVM is not allowed, and a separate model whose output feeds another model is forbidden. Round 7 replaced both Kaggle finals and removed the SVM.

@@ -28,7 +28,6 @@ src/
     naive_bayes.py               # NaiveBayesScratch                           (Levina)
     weighted_naive_bayes.py      # WeightedNaiveBayes, L-BFGS (B-04)           (Levina)
     linear_regression.py         # LinearRegressionScratch (GD, Nesterov)      (Tiara)
-    svm.py                       # SVMScratch (SMO)                            (Riantama)
     knn.py                       # KNNScratch                                  (Riantama)
   viz/
     tree_plot.py                 # tree image, top-N (T-05)                    (Mishael)
@@ -36,14 +35,12 @@ src/
     nb_graph.py                  # feature-class graph (B-03)                  (Levina)
   kaggle/                        # Kaggle pipeline and models                  (Riantama)
     prep.py, cv.py, eda.py       # preprocessing, repeated CV, EDA helpers
-    models.py, svm.py, knn.py    # from-scratch models of the Kaggle pipeline
-    submit.py                    # round 5 configurations, read / write / validate
-    final_cls.py                 # FinalSVM: the final classification model (round 6)
-    final_reg.py                 # FinalRegressor: the final regression model (round 6)
+    models.py, knn.py            # from-scratch models of the Kaggle pipeline (knn.py: KNN with NCA weights and similarity votes)
+    submit.py                    # read / validate / write a submission, the Logistic Regression map CLS_POOL
+    final_cls.py                 # FinalKNN: the final classification model (round 7)
+    final_reg.py                 # FinalLinReg: the final regression model (round 7)
     submit_final.py              # writes both final submissions
-    exp_cls.py, exp_reg.py, exp5.py, exp6*.py, foldcache.py, eda5_*.py   # experiment harnesses (logged runs)
-    archive/                     # superseded experiment scripts, kept as the record
-  experiments/                   # working notebooks; archive/ holds the superseded Kaggle notebook builders
+    exp_cls.py, exp_reg.py, exp7.py, foldcache.py   # experiment harnesses (logged runs)
   build_notebook_classification.py   # builder of the final classification notebook
   build_notebook_regression.py       # builder of the final regression notebook
   notebook_classification.ipynb      # final classification notebook (Q-07)
@@ -89,7 +86,6 @@ class <Model>:
 - `DecisionTreeC45` and `NaiveBayesScratch` take `categorical_features: list[int]` (column indexes). `DecisionTreeC45` accepts `NaN` in `X` at fit and predict time.
 - `LogisticRegressionScratch` and `LinearRegressionScratch` receive numeric, imputed, standardized arrays. Both take `penalty` (`None`, `"l1"`, `"l2"`, and for logistic regression `"elasticnet"`), `alpha`, and `batch_size`. Logistic regression also takes `l1_ratio`.
 - `LogisticRegressionScratch` stores the parameter history per iteration in `history_` for the video.
-- `SVMScratch` takes `C`, `kernel` (`"linear"`, `"poly"`, `"rbf"`), `degree`, `gamma`, `tol`, `max_iter`, and `random_state`. It also exposes `decision_function(X)` and stores `support_` and `dual_coef_`.
 - `KNNScratch` takes `k`, `metric` (`"euclidean"`, `"manhattan"`, `"minkowski"`), `p`, and `weights` (`"uniform"`, `"distance"`). It receives scaled arrays.
 - Bonus entry points: `plot_tree(model, top_n: int, path: str)`, `make_loss_video(model, X, y, path: str)`, `plot_nb_graph(model, feature_names: list[str], path: str)`.
 - Classification is binary (Q-01 answered, `KAGGLE.md`). `classes_` is `[0, 1]`, so `predict_proba(X)[:, 1]` is the phishing probability that goes into the submission. No multiclass scheme is needed.
@@ -103,11 +99,12 @@ class <Model>:
 | A-2 | Logistic Regression for the spec's "LogReg or KNN" choice, and KNN built as well | Logistic Regression only (the 2026-11-13 decision). | The 2-point video bonus exists only for Logistic Regression. Since 2026-11-28 every algorithm in the references is in scope (A-6), so KNN is added. |
 | A-3 | Riantama owns the data pipeline and both Kaggle competitions | Kaggle only, with the pipeline split among four members. | Pipeline quality drives the Kaggle score, and this keeps the other four packages equal. |
 | A-4 | Riantama creates the two final notebooks, one per task (Q-07); since 2026-11-29 each owner then edits only their own section | One person assembles everything; everyone edits freely. | `.ipynb` files merge badly, so the notebooks take one pull request at a time and each owner touches only their own cells (`WORKFLOW.md`). |
-| A-6 | SVM and KNN from scratch, owned by Riantama | Stay with the algorithms named in the spec description. | An assistant said on 2026-11-28 that SVM from scratch is expected because it is in the references (Q-10). Both models also widen the Kaggle model search. |
+| A-6 | KNN from scratch, owned by Riantama; SVM built, then removed (2026-12-03) | Stay with the algorithms named in the spec description. | An assistant said on 2026-11-28 that SVM from scratch is expected (Q-10), so it was built; on 2026-12-03 the assistants answered that the Kaggle models are only KNN, DTL, Logistic Regression, Naive Bayes, and Linear Regression (Q-16), so the SVM code and its notebook sections were removed. |
 | A-7 | `src/kaggle/` is the base for every algorithm (2026-11-29) | Each owner writes their algorithm from nothing. | The Kaggle code already implements every algorithm with tests and save/load, so owners port it to `src/models/`, add what the course version needs, and spend the time on bonuses and the report. |
 | A-5 | `main` and short-lived feature branches, no `dev` (changed 2026-11-28) | `main`, `dev`, and feature branches created up front. | Branches created early fell behind `main`, and `dev` added a merge step without adding safety. Each member creates a branch from the latest `main` when a task starts and opens a pull request into `main` with one approval. Details in `WORKFLOW.md`. |
 | A-8 | The final notebooks are generated by builder scripts and run locally (2026-12-03) | Hand-edited notebooks run as Kaggle kernels with uploaded datasets (2026-12-01). | Notebooks are disabled on both competitions, the kernels needed the repository code as a separate dataset, and hand edits made one-pull-request-at-a-time merges slow. A builder keeps every owner's cells as text, and a local run writes the same submission file that was uploaded (sha256 checked in the notebook). |
-| A-9 | Each final Kaggle model is one class with fit, predict, save, and load: `FinalSVM` (`src/kaggle/final_cls.py`) and `FinalRegressor` (`src/kaggle/final_reg.py`) | Export scripts that chain functions. | The notebook, `python -m src.kaggle.submit_final`, and the cross-validation call the same code, so CV, submission, and notebook cannot drift apart, and the final models meet the save/load requirement (Q-06). |
+| A-9 | Each final Kaggle model is one class with fit, predict, save, and load: `FinalKNN` (`src/kaggle/final_cls.py`) and `FinalLinReg` (`src/kaggle/final_reg.py`) | Export scripts that chain functions. | The notebook, `python -m src.kaggle.submit_final`, and the cross-validation call the same code, so CV, submission, and notebook cannot drift apart, and the final models meet the save/load requirement (Q-06). |
+| A-10 | Round 7 (2026-12-03): the Kaggle models follow the assistants' answer (Q-16) | Keep the round 6 SVM and price-likelihood regression. | SVM and models that correct or calibrate the prediction are not allowed, so classification uses one KNN (NCA weights, Manhattan distance, similarity^8 votes, median imputation) and regression the round 5b Linear Regression (imputation regressions and the position classifier kept by the user's decision, Q-16), and the SVM code is deleted. |
 
 ## Implementation Plan
 
@@ -155,8 +152,8 @@ Model tasks use toy data and `sklearn.datasets` for their tests, so they do not 
 | K-01 | Kaggle classification: model choice and tuning with from-scratch models | Riantama | 5 | M3 | D-03 to D-06, T-03, L-02, B-01 | The chosen single model and its local validation score are recorded. Every rule in `CONSTRAINT.md` holds. |
 | K-02 | Kaggle regression: tuning | Riantama | 3 | M3 | D-03 to D-06, G-02, Q-03 | The chosen single model and its local validation score are recorded. |
 | K-03 | Submissions and reproducibility check | Riantama | 2 | M3 | K-01, K-02 | A fresh-kernel rerun writes files identical to the submitted ones. The leaderboard name equals the group name. |
-| V-01 | SVM core: soft margin, dual with linear, polynomial, and RBF kernels, from-scratch solver (lectures [17] to [19]) | Riantama | 6 | M3 | S-01 | On a separable toy set, every support vector satisfies y(w·x + b) ≈ 1. On toy data, accuracy is within 2 points of scikit-learn `SVC` with the same kernel and `C`. The solver source is cited. |
-| V-02 | SVM save and load, scikit-learn comparison | Riantama | 3 | M3 | V-01, D-06 | A loaded model predicts the same as before saving. The comparison table and figure are in `output/`. |
+| V-01 | SVM core (dropped 2026-12-03, Q-16: SVM is not allowed; code removed) | Riantama | 6 | M3 | S-01 | Superseded. |
+| V-02 | SVM save and load, scikit-learn comparison (dropped 2026-12-03, Q-16) | Riantama | 3 | M3 | V-01, D-06 | Superseded. |
 | KN-01 | KNN core: distances, majority and distance-weighted voting (lecture [4], [21]) | Riantama | 3 | M3 | S-01 | On the lecture exercise in [4], the distances and the k = 5 class match the slide. Predictions match scikit-learn `KNeighborsClassifier` with the same settings on toy data. |
 | KN-02 | KNN save and load, scikit-learn comparison | Riantama | 2 | M3 | KN-01, D-06 | A loaded model predicts the same as before saving. The comparison table and figure are in `output/`. |
 | K-04 | Kaggle classification round 5: SVM and KNN candidates | Riantama | 3 | M3 | V-01, KN-01, K-01 | Each candidate runs on the same repeated CV folds as the current finals. A submission changes only on a paired win of at least 2 SE. Every rule in `CONSTRAINT.md` holds. |
@@ -167,7 +164,7 @@ Model tasks use toy data and `sklearn.datasets` for their tests, so they do not 
 | R-03 | Report: Logistic Regression section | Irghi | 2 | M4 | L-05 | Same coverage as R-02. |
 | R-04 | Report: Naive Bayes and cost-sensitive sections | Levina | 2 | M4 | B-04, C-01 | Same coverage as R-02, plus the cost analysis. |
 | R-05 | Report: Linear Regression section | Tiara | 2 | M4 | G-05 | Same coverage as R-02. |
-| R-07 | Report: SVM and KNN sections | Riantama | 2 | M4 | V-02, KN-02 | Same coverage as R-02. |
+| R-07 | Report: KNN section (and why the SVM was dropped) | Riantama | 2 | M4 | KN-02 | Same coverage as R-02. |
 | R-06 | Report assembly: cover, conclusions and suggestions, references, PDF export | Levina | 2 | M4 | R-01 to R-05, R-07, X-02 | One PDF in `docs/` contains all seven components from FR-16. |
 | X-02 | Collect the Generative AI usage form and the task division section | Irghi | 2 | M4 | — | Every member's entries are in the form. The task division matches `TEAM.md`. |
 | X-03 | `README.md`: description, setup, run steps, task division | Tiara | 2 | M4 | N-01 | A teammate follows the README on a clean environment and runs the notebook. |
