@@ -95,7 +95,7 @@ cells.append(md(
 cells.append(md(
     "## Aim\n"
     "\n"
-    "Build a from-scratch Linear Regression, trained with gradient descent on standardized features with L1 or L2 regularization (bias not regularized), compare it with scikit-learn, and turn it into the Kaggle predictor: the regression gives a latent rating, and the integer rating is then chosen with the help of the market value and the release clause, which the game derives from the rating. Every setting is chosen with local cross-validation, and section 10 reproduces the uploaded submission byte for byte."
+    "Build a from-scratch Linear Regression, trained with gradient descent on standardized features with L1 or L2 regularization (bias not regularized), compare it with scikit-learn, and submit it to Kaggle as the only predictor: the target is an integer, so its output is the expected integer rating. No price model calibrates the rating. Every setting is chosen with local cross-validation, and section 10 reproduces the uploaded submission byte for byte."
 ))
 
 # [reg 7]
@@ -134,34 +134,24 @@ cells.append(md(
 cells.append(md(
     "## Approach\n"
     "\n"
-    "The rating behaves like a position-specific weighted sum of attributes. A goalkeeper is rated on the `kiper_*` attributes, a centre back on defending, and a striker on finishing. One linear model represents this by giving every position group its own slope on every skill attribute. This Linear Regression is the latent model $f(x)$.\n"
-    "\n"
-    "The target is an integer, and the price columns are almost a function of the integer rating, the age, the potential, and the position. The final prediction therefore scores the seven integers $r$ around $f(x)$ with one formula and returns their posterior mean:\n"
-    "\n"
-    "$$P(r \\mid x) \\propto \\underbrace{P(f(x) \\text{ rounds to } r)}_{\\text{latent prior}} \\cdot \\underbrace{L_{\\text{clause}}(r)^{c}}_{\\text{release clause}} \\cdot \\underbrace{L_{\\text{value}}(r)^{1.5}}_{\\text{market value}}, \\qquad \\hat{y} = \\sum_r r\\, P(r \\mid x)$$\n"
+    "The rating behaves like a position-specific weighted sum of attributes. A goalkeeper is rated on the `kiper_*` attributes, a centre back on defending, and a striker on finishing. One linear model represents this by giving every position group its own slope on every skill attribute, and the money columns enter on the log scale with terms that let their slope change with age, league level, and potential. The target is an integer, so the prediction is the mean of the rounded regression output, and its integer support is cut by `potensi`.\n"
     "\n"
     "```\n"
     "raw features (48)\n"
     "    |\n"
     "    +-- clean: round level_liga, zero money -> NaN, log1p money, split tipe_badan\n"
     "    +-- impute: least squares per missingness pattern, separate for goalkeepers; position by a from-scratch softmax\n"
-    "    +-- construct: position group x skill attributes, money and age terms, thermometer codes, varying coefficients\n"
+    "    +-- construct: position group x skill attributes, money x age / level / potential, thermometer codes,\n"
+    "    |              varying coefficients (4 pairs chosen by a score test in the training rows)\n"
     "    +-- standardize with training statistics\n"
     "         |\n"
-    "    Linear Regression (gradient descent, L1) -> latent rating f(x)\n"
+    "    Linear Regression (gradient descent with Nesterov momentum, L1 alpha 2e-4, bias not penalized) -> f(x)\n"
     "         |\n"
-    "    seven integers around f(x), Gaussian rounding prior with a spread per segment\n"
-    "    (outfield 0.235, goalkeeper 0.32, position missing 0.36, x 1.25 without a market value),\n"
-    "    support cut by potensi (rating <= potensi + 1, and >= potensi - 1 from age 29)\n"
-    "         |\n"
-    "    x release-clause likelihood (100 nearest training players, power 0.15, or 0.3 without a market value)\n"
-    "    x market-value likelihood (log-price regression on rating, age, potential gap, position; age and potential\n"
-    "      each uncertain by one step; mixed over position groups by P(group | attributes) when the position is missing)\n"
-    "         |\n"
-    "    posterior mean -> clip to [47, 91]\n"
+    "    E[round(f)], f ~ N(f(x), sigma^2), sigma 0.21 (0.26 for goalkeepers and a missing position),\n"
+    "    integers cut to <= potensi + 1 (and >= potensi - 1 from age 29) -> clip to [47, 91]\n"
     "```\n"
     "\n"
-    "The prior and the two likelihoods are multiplied inside one formula, so this is one model, not an ensemble (`docs/CONSTRAINT.md`, Q-11). Every statistic comes from the training rows only, and inside each training fold during cross-validation. Settings come from repeated 5-fold cross-validation (3 repeats, 15 folds), and a change is kept only when its paired gain over the same 15 folds is larger than two standard errors. The full log is in `output/experiments/regression_log.md`."
+    "This is the round 5b submission. Rounds 5g and 6 multiplied it by price likelihoods from a separate price model, which the course assistants ruled out; the user ruled the imputation regressions and the position classifier allowed (`docs/CONSTRAINT.md`, Q-16). Every statistic comes from the training rows only, and inside each training fold during cross-validation. Settings come from repeated 5-fold cross-validation (3 repeats, 15 folds), and a change is kept only when its paired gain over the same 15 folds is larger than two standard errors. The full log is in `output/experiments/regression_log.md`."
 ))
 
 # [reg 10]
@@ -182,7 +172,7 @@ cells.append(md(
 cells.append(md(
     "## Environment Setup\n"
     "\n"
-    "The notebook runs locally on CPU. A full run takes about one hour on a 22-core machine, most of it in the cross-validation of the final model, whose feature pipeline selects terms by score tests in every fold. The install line is commented by default, and `requirements.txt` at the repository root lists the same libraries."
+    "The notebook runs locally on CPU. A full run takes about 45 minutes on a 22-core machine, most of it in the 15-fold cross-validation of the final model (up to 60,000 gradient steps per fold) and its two full fits. The install line is commented by default, and `requirements.txt` at the repository root lists the same libraries."
 ))
 
 # [reg 13]
@@ -217,24 +207,27 @@ cells.append(code(
     "from scipy.cluster.hierarchy import fcluster, leaves_list, linkage\n"
     "from scipy.spatial.distance import cdist, squareform\n"
     "from sklearn.decomposition import PCA\n"
+    "from sklearn.feature_selection import mutual_info_regression\n"
     "from sklearn.linear_model import Lasso, LinearRegression, Ridge\n"
     "from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score, roc_auc_score\n"
     "from sklearn.model_selection import train_test_split\n"
+    "from sklearn.tree import DecisionTreeRegressor\n"
+    "from threadpoolctl import threadpool_limits\n"
     "\n"
     "from src.kaggle.cv import make_splits, paired, repeated_cv\n"
     "from src.kaggle.eda import ks_stat\n"
-    "from src.kaggle.final_reg import BEST_SIGMA, FinalRegressor, groups_of\n"
+    "from src.kaggle.final_reg import FIT, PREP, FinalLinReg, sigma_rows, support_rows\n"
     "from src.kaggle.knn import KNN, RegressionTree\n"
-    "from src.kaggle.models import LinearRegressionGD, LogisticRegressionGD, rounded_mean\n"
+    "from src.kaggle.models import LogisticRegressionGD, rounded_mean\n"
     "from src.kaggle.prep import MONEY, POS_GROUP, RegPrep\n"
-    "from src.kaggle.submit import FINAL, Y_MAX, Y_MIN, sigma_rows, support_rows, write"
+    "from src.kaggle.submit import Y_MAX, Y_MIN, write"
 ))
 
 # [reg 24]
 cells.append(md(
     "## Settings\n"
     "\n"
-    "Paths and shared constants are kept in this class. The data comes from `data/<slug>/` and the submission goes to `output/submissions/`, both under the repository root. `N_JOBS` sets how many cross-validation folds run at the same time. The final model fixes its own math threads to one, so the submission file is identical on every run."
+    "Paths and shared constants are kept in this class. The data comes from `data/<slug>/` and the submission goes to `output/submissions/`, both under the repository root. `N_JOBS` sets how many cross-validation folds run at the same time, and `BLAS_THREADS` fixes the number of math threads of the final fit (the same setting as `python -m src.kaggle.submit_final reg`), so the submission file is identical on every run."
 ))
 
 # [reg 25]
@@ -249,7 +242,8 @@ cells.append(code(
     "    FIG_DIR    = OUTPUT_DIR / 'regression'\n"
     "    MODEL_DIR  = OUTPUT_DIR / 'models'\n"
     "    LOG_FILE   = OUTPUT_DIR / 'experiments' / 'regression_results.jsonl'\n"
-    "    N_JOBS     = min(8, os.cpu_count())\n"
+    "    N_JOBS     = min(15, os.cpu_count())\n"
+    "    BLAS_THREADS = 2\n"
     "    BASELINE   = 6.9676\n"
     "    SCRATCH    = '#2563EB'\n"
     "    SKLEARN    = '#F97316'\n"
@@ -367,9 +361,7 @@ cells.append(code(
 cells.append(md(
     "#### Insights\n"
     "\n"
-    "> `reaksi` correlates 0.88 with the rating, but the correlations change completely by position. For goalkeepers the `kiper_*` attributes reach about 0.95, while for outfield players they are irrelevant and passing and ball control matter instead. A single global slope per attribute cannot fit both, which motivates position x attribute interactions.\n"
-    "\n"
-    "> The gap between potential and rating shrinks steadily with age and is about zero from 29 on, so `potensi` means different things at different ages. Log wage is close to linear in the rating."
+    "> `reaksi` correlates 0.88 with the rating, but the `kiper_*` attributes reach about 0.95 for goalkeepers and are irrelevant for outfield players, so this is a feature interaction: every skill attribute gets its own slope per position group. The potential gap shrinks to zero by age 29, so `potensi` also gets age-dependent terms."
 ))
 
 # [reg eda shape]
@@ -407,14 +399,14 @@ cells.append(code(
 cells.append(md(
     "#### Insights\n"
     "\n"
-    "> Most relations are smooth but not straight. The mean rating rises almost linearly with `reaksi` and with the log market value, while age bends: the rating climbs by about 11 points from 17 to 29 and then stays flat. `ketenangan` is flat below about 45 and steep above it, and `potensi` flattens in the middle, where young high-potential players and older players with the same potential meet. The spread inside a bin is still large (a typical within-bin standard deviation of 2.8 points for the log market value and 3.0 for `reaksi`, 6.0 for age), so no single feature is enough. This is why the latent model uses thermometer codes on the key columns, money x age terms, and one slope per position group, and why the price columns are used again later through their own likelihood."
+    "> The mean rating rises almost linearly with `reaksi` and the log market value but bends for age (about +11 points from 17 to 29, then flat) and `ketenangan` (flat below about 45), and the spread inside a bin stays near 3 points, so no single feature is enough. The model therefore uses thermometer codes on the key columns, money x age terms, and one slope per position group."
 ))
 
 # [reg eda eta]
 cells.append(md(
     "### Nonlinear Information about the Rating\n"
     "\n"
-    "The correlation ratio $\\eta^2 = 1 - \\frac{\\sum_b \\sum_{i \\in b} (y_i - \\bar{y}_b)^2}{\\sum_i (y_i - \\bar{y})^2}$ is the share of the rating variance that the bin means of one feature explain, so it also captures nonlinear relations. It is compared with the squared Pearson correlation $r^2$, the share a straight line explains. Missing values form their own bin."
+    "The correlation ratio $\\eta^2 = 1 - \\frac{\\sum_b \\sum_{i \\in b} (y_i - \\bar{y}_b)^2}{\\sum_i (y_i - \\bar{y})^2}$ is the share of the rating variance that the bin means of one feature explain, so it also captures nonlinear relations. It is compared with the squared Pearson correlation $r^2$, the share a straight line explains. Missing values form their own bin. The mutual information $I(x; y)$ of each numeric feature with the rating (scikit-learn's nearest-neighbour estimator, median-filled values, money on the log scale) is listed next to them as a third, scale-free measure."
 ))
 
 # [reg eda eta]
@@ -431,9 +423,12 @@ cells.append(code(
     "info = pd.DataFrame({'feature': NUMS})\n"
     "info['eta2'] = [eta_squared(train_df[c].values, y_all) for c in NUMS]\n"
     "info['r2_linear'] = [np.corrcoef(train_df[c].fillna(train_df[c].median()), y_all)[0, 1] ** 2 for c in NUMS]\n"
+    "mi_frame = train_df[NUMS].copy()\n"
+    "mi_frame[MONEY] = np.log1p(mi_frame[MONEY])\n"
+    "info['mutual_info'] = mutual_info_regression(mi_frame.fillna(mi_frame.median()).values, y_all, random_state=CFG.SEED)\n"
     "for c in CATS:\n"
     "    means = train_df.groupby(train_df[c].fillna('missing'))['target'].transform('mean').values\n"
-    "    info.loc[len(info)] = [c, 1 - np.sum((y_all - means) ** 2) / np.sum((y_all - y_all.mean()) ** 2), np.nan]\n"
+    "    info.loc[len(info)] = [c, 1 - np.sum((y_all - means) ** 2) / np.sum((y_all - y_all.mean()) ** 2), np.nan, np.nan]\n"
     "info = info.sort_values('eta2', ascending=False).reset_index(drop=True)\n"
     "fig, ax = plt.subplots(figsize=(10, 6))\n"
     "top = info.head(20)[::-1]\n"
@@ -442,6 +437,7 @@ cells.append(code(
     "ax.set_xlabel('share of the rating variance explained by one feature'); ax.set_title('Top 20 features by correlation ratio'); ax.legend()\n"
     "fig.tight_layout(); fig.savefig(CFG.FIG_DIR / 'eda_correlation_ratio.png'); plt.show()\n"
     "display(info.head(10).round(3))\n"
+    "print('top 6 by mutual information:', info.dropna(subset=['mutual_info']).nlargest(6, 'mutual_info').set_index('feature')['mutual_info'].round(3).to_dict())\n"
     "gk = train_df['posisi_utama'].eq('Kiper').values\n"
     "eta_gk = {c: eta_squared(train_df.loc[gk, c].values, y_all[gk]) for c in ['kiper_refleks', 'reaksi', 'umpan_pendek']}\n"
     "eta_out = {c: eta_squared(train_df.loc[~gk, c].values, y_all[~gk]) for c in ['kiper_refleks', 'reaksi', 'umpan_pendek']}\n"
@@ -453,7 +449,7 @@ cells.append(code(
 cells.append(md(
     "#### Insights\n"
     "\n"
-    "> `reaksi` alone explains 78% of the rating variance, with the same share for a straight line and for bin means, so its effect is linear. The money columns tell a different story: bin means of the release clause, the wage, and the market value explain 65% to 70% of the variance, but a straight line only 26% to 38%, because their relation is on the log scale. Position decides which attributes count. Within goalkeepers `kiper_refleks` explains 90% and `umpan_pendek` 23%; within outfield players `kiper_refleks` explains 0.3% and `umpan_pendek` 65%. Money columns are therefore log-transformed, and every skill attribute gets a separate slope per position group."
+    "> `reaksi` explains 78% of the rating variance with bin means and with a straight line alike, while the money columns explain 65% to 70% through bin means but only 26% to 38% through a straight line, and mutual information ranks the market value first (1.10), then `reaksi`, the release clause, and the wage (0.72 to 0.81). Money is therefore log-transformed, and since position decides which attributes count (`kiper_refleks` explains 90% within goalkeepers and 0.3% within outfield players), every skill attribute gets a slope per position group."
 ))
 
 # [reg eda corr]
@@ -490,7 +486,7 @@ cells.append(code(
 cells.append(md(
     "#### Insights\n"
     "\n"
-    "> Eight clusters reach |rho| >= 0.8 and cover 21 of the 45 numeric features: the shooting family (finishing, volleys, long shots, positioning, penalties), the defending family (interceptions, marking, standing and sliding tackles), pace (acceleration, sprint speed), passing, dribbling and ball control, set pieces, heading and jumping, and market value with release clause. Inside a cluster the columns are almost interchangeable, so their individual weights are poorly determined. L1 and L2 penalties keep those weights stable, and the market value and the release clause, although strongly correlated, are kept apart because they differ exactly in the club factor that the release-clause likelihood exploits."
+    "> Eight clusters with |rho| >= 0.8 cover 21 of the 45 numeric features (shooting, defending, pace, passing, dribbling, set pieces, heading, and market value with release clause), so the weights inside a cluster are poorly determined. The L1 and L2 penalties keep them stable, and both money columns stay because their ratio differs between players."
 ))
 
 # [reg eda pca]
@@ -530,7 +526,7 @@ cells.append(code(
 cells.append(md(
     "#### Insights\n"
     "\n"
-    "> Two components hold 58.5% of the variance, much more than in the classification data, because the attributes move together in families. Goalkeepers form their own region, and the rating changes smoothly across the cloud (correlation 0.49 with each of the first two components), but rows of very different rating overlap. The test players cover the same region. Compressing to a few components would mix position groups that the rating formula treats differently, so PCA is not used (Dimensionality Reduction below confirms it with cross-validation)."
+    "> Two components hold 58.5% of the variance, goalkeepers form their own region, and the test players cover the same region as the training players, but players of very different rating overlap. Compressing to a few components would mix position groups that the rating formula treats differently, so PCA is not used (Dimensionality Reduction confirms it with cross-validation)."
 ))
 
 # [reg 38]
@@ -557,7 +553,7 @@ cells.append(code(
 cells.append(md(
     "#### Insights\n"
     "\n"
-    "> Ten columns have missing values, including the categorical `posisi_utama` (566 rows) and `tipe_badan` (1,427 rows), and the goalkeeper attributes `kiper_posisi` and `kiper_refleks`. `level_liga` is jittered around the integers 1 to 4. There are no duplicates, and the train/test shift is small (maximum KS 0.025), so the test players come from the same positions and leagues as the training players."
+    "> Ten columns have missing values (for example `posisi_utama` 566 and `tipe_badan` 1,427 rows), `level_liga` is jittered around the integers 1 to 4, and the largest train/test KS statistic is only 0.025. Missing values are imputed with indicators, the level is rounded, and the small drift means local cross-validation should transfer to the test set."
 ))
 
 # [reg eda missing]
@@ -590,7 +586,7 @@ cells.append(code(
 cells.append(md(
     "#### Insights\n"
     "\n"
-    "> Most NaN values look random: the mean rating with and without the value differs by less than 0.4 points for height, weight, acceleration, the goalkeeper attributes, body type, and position. Three patterns are real. The 61 players without a league level are the same as the 61 without a wage and are free agents, rated 5.3 points higher on average (z = 8.1). A zero market value (66 players) behaves the same way (z = 6.7). A missing release clause (992 players) goes with a rating 1.0 point higher (z = 5.1), consistent with leagues where clubs have no release clauses. Zero money therefore becomes NaN with its own indicator instead of a real price, and a missing price removes its likelihood from the final formula instead of being guessed."
+    "> Most NaN values look random (shift below 0.4 points), but three patterns are real: the 61 players without a league level or wage are rated 5.3 points higher (z = 8.1), a zero market value behaves the same (z = 6.7), and a missing release clause goes with +1.0 point (z = 5.1). Zero money therefore becomes NaN, every missing value is imputed from the other columns (Missing Values below), and its indicator lets the model learn these shifts."
 ))
 
 # [reg eda noise]
@@ -621,7 +617,7 @@ cells.append(code(
 cells.append(md(
     "#### Insights\n"
     "\n"
-    "> From age 31 the observed `potensi` sits one point below, at, or one point above the rating with almost equal shares (31.0%, 37.2%, 31.3%), and almost never further away. In the source game the potential of an older player equals his rating, so the competition added a uniform jitter of one step. Two rules follow and are used by the final prior: the rating is at most `potensi + 1` (violated by 0.09% of the players), and from age 29 it is within one point of `potensi`. The target is an integer, so the prediction is the mean of an integer distribution instead of a continuous value."
+    "> From age 31 the observed `potensi` sits one point below, at, or above the rating with almost equal shares (31.0%, 37.2%, 31.3%), so the data carries a jitter of one step, and the rating is at most `potensi + 1` for 99.91% of the players. The final prediction uses both rules: it is the mean of an integer distribution whose support is cut by `potensi`."
 ))
 
 # [reg eda price]
@@ -658,7 +654,7 @@ cells.append(code(
 cells.append(md(
     "#### Insights\n"
     "\n"
-    "> At a fixed age and potential gap the log market value climbs in clear steps with the rating, about 0.18 per rating point, and the steps of different ages run parallel. Players who share age, potential, and rating differ by only 0.076 in log value (median), about 8%, which is less than half a rating step. The market value therefore points back to the integer rating much more sharply than the attributes do, after allowing one step of jitter in age and potential. The release clause behaves like the market value times a factor that differs between players (log ratio median 0.57, standard deviation 0.18), most plausibly set per club; the data has no club column. It is a weaker copy of the price unless players with the same factor can be found, which is why the final model searches its release-clause neighbours by league and wage level as well."
+    "> At a fixed age and potential gap the log market value climbs about 0.18 per rating point with only 0.076 of noise (median), and the release clause is the market value times a player-specific factor (log ratio sd 0.18), so the price carries sharp information about the rating. The money columns therefore enter the Linear Regression as log features with age, level, and potential terms; a separate price model that feeds the rating is not used (`docs/CONSTRAINT.md`, Q-16)."
 ))
 
 # [reg eda overlap]
@@ -706,7 +702,7 @@ cells.append(code(
 cells.append(md(
     "#### Insights\n"
     "\n"
-    "> There are no exact duplicates within or across the files, and the nearest training player is as far from a test player as from another training player (median distance 2.75 and 2.76). The adversarial classifier reaches AUC 0.498, chance level. Train and test come from the same distribution, so repeated 5-fold cross-validation is a fair estimate of the test error."
+    "> There are no exact duplicates, a test player is as far from its nearest training player as a training player is (median 2.76 against 2.75), and the adversarial classifier is at chance (AUC 0.498). Train and test come from the same distribution, so repeated 5-fold cross-validation is a fair estimate of the test error."
 ))
 
 # [reg 41]
@@ -747,7 +743,7 @@ cells.append(md(
 
 # [reg 46]
 cells.append(md(
-    "Preparation steps may use `sklearn`, but the submitted pipeline does not need it: the position classifier is the from-scratch `SoftmaxRegressionGD` (`src/kaggle/models.py`). Every statistic comes from the training split only, then transforms the other sets. The steps are implemented in `RegPrep` (`src/kaggle/prep.py`)."
+    "Preparation steps may use `sklearn`, but the submitted pipeline does not need it: the imputation regressions are least squares in NumPy and the position classifier is the from-scratch `SoftmaxRegressionGD` (`src/kaggle/models.py`). Every statistic comes from the training split only, then transforms the other sets. The steps are implemented in `RegPrep` (`src/kaggle/prep.py`), and the final configuration is `PREP` in `src/kaggle/final_reg.py`."
 ))
 
 # [reg 47]
@@ -768,7 +764,7 @@ cells.append(code(
     "def rmse(y, p):\n"
     "    return float(np.sqrt(mean_squared_error(y, p)))\n"
     "\n"
-    "BEST = FINAL['regression_1']"
+    "BEST = dict(prep=PREP, model=FIT)"
 ))
 
 # [reg 49]
@@ -802,7 +798,7 @@ cells.append(md(
 cells.append(md(
     "### Missing Values\n"
     "\n"
-    "A median is a poor guess for a goalkeeper's missing `kiper_refleks`, because the median player is an outfield player. Each numeric column with NaN is therefore predicted by least squares, with one regression per missingness pattern: the predictors are the columns complete in training plus every other column observed in that pattern (the pattern submodel of Mercaldo and Blume, Biostatistics 2020). A missing market value is then predicted from the release clause when it is known (log values correlate at 0.99), and a missing league level from the money columns. Goalkeepers get their own regressions, since their GK attributes live on another scale. Patterns with fewer than 200 complete training rows fall back to the complete columns only. A missing position is predicted by a from-scratch softmax regression on every standardized numeric column (attributes, money, league level), their squares, and left-foot and build indicators, and its one-hot vector is replaced by the predicted probabilities (soft imputation). An imputed money value is only a guess from the other columns, so every term built from a money column gets a second copy multiplied by that column's missing indicator: imputed money gets its own slopes. A zero market value or wage (77 training rows, players without a club, most of them without a league level) is not a price, so it is set to NaN before the log and imputed like any other missing value."
+    "A median is a poor guess for a goalkeeper's missing `kiper_refleks`, because the median player is an outfield player. Each numeric column with NaN is therefore predicted by least squares, with one regression per missingness pattern: the predictors are the columns complete in training plus every other column observed in that pattern (the pattern submodel of Mercaldo and Blume, Biostatistics 2020). A missing market value is then predicted from the release clause when it is known (log values correlate at 0.99). Goalkeepers get their own regressions. A missing position is predicted by a from-scratch softmax regression on the standardized numeric columns and their squares, and its one-hot vector is replaced by the predicted probabilities. An imputed money value is only a guess, so every term built from a money column gets a second copy multiplied by its missing indicator, and a zero market value or wage (77 rows, players without a club) is set to NaN before the log. The user ruled these imputation models allowed (`docs/CONSTRAINT.md`, Q-16); round 7 also measured the pipeline without them."
 ))
 
 # [reg 54]
@@ -820,23 +816,15 @@ cells.append(code(
     "miss, proba = imp._pos_proba(imp._base(X_va), imp._numeric_frame(imp._base(X_va)))\n"
     "print(f'validation rows with missing position: {miss.sum()}, mean top class probability {proba.max(1).mean():.3f}')\n"
     "print('position classifier:', type(imp.pos_clf_).__name__, '| iterations', imp.pos_clf_.n_iter_)\n"
-    "cv_table(['grp_fs_a1e-4', 'grp_fs_centroid', 'grp_fs_linimp', 'grp_fs_linimp_clf', 'grp_fs_linimp_soft',\n"
-    "          'b6_money_cross', 'r2_sm_C1', 'r2_pf_attrs_cat', 'r2_money_nanx', 'r2_t16_nanx_pf',\n"
-    "          'r3_chain', 'r3_impgk', 'r3_chain_gk', 'r3_pattern', 'r3_pattern_gk', 'r3_pat_sq', 'r3_pat_nonanx',\n"
-    "          'r3_pgsta', 'r3_pf_all_sq', 'r3_pt', 'r4_zero'])"
+    "cv_table(['grp_fs_a1e-4', 'grp_fs_linimp', 'grp_fs_linimp_soft', 'r3_chain', 'r3_pattern', 'r4_zero', 'r4_k4_l1_2e-4',\n"
+    "          'r7_lr_clean', 'r7_s0_cross_nanall'])"
 ))
 
 # [reg 55]
 cells.append(md(
     "#### Insights\n"
     "\n"
-    "> Model-based imputation is the second largest gain of the study. Least squares imputation lowers RMSE from 0.572 to 0.492, mostly by fixing goalkeepers with missing goalkeeper attributes. Soft position imputation then reaches 0.423, against 0.428 for the hard label and 0.523 for the nearest centroid, because a player whose position is uncertain gets a blend of the position formulas instead of one possibly wrong formula.\n"
-    "\n"
-    "> Replacing scikit-learn's `LogisticRegression` with the from-scratch softmax gives the same CV (0.40939 against 0.40937, inside the paired noise), and adding the foot and build indicators to the classifier gains 0.0003. Taking the larger of the nine position predictions instead of the blend was much worse (0.76 against 0.60 RMSE on the missing-position rows), so the listed position is not simply the best-rated one. Separate slopes for imputed money lower RMSE by 0.0013: an imputed value should not get the weight of an observed one.\n"
-    "\n"
-    "> Round 3 found that the imputer ignored the strongest predictor of a missing money value: the other money column, which was not a predictor because it also has NaN. Predicting each missing money column from the other one when it is observed lowers CV RMSE by 0.0083, the largest single gain since round 1, and one regression per missingness pattern lowers it by a further 0.0041. Most of the gain shows on rows without any missing money: the money thermometer is shared between observed and imputed values, so badly imputed values had been bending the shared shape. Separate goalkeeper regressions add 0.0003 to 0.0006 and squares in the position classifier 0.0011, and giving the classifier the money and level columns as well (with squares) another 0.0005. The imputed-money slopes are still needed: without them RMSE rises by 0.006.\n"
-    "\n"
-    "> Round 4 found that a zero market value or wage was used as a real value. log1p(0) sits 11 to 17 units below every real money value, so these 77 rows were extreme leverage points, and since all of them miss the release clause, the clause imputed from a zero market value was extrapolated far outside the data. Treating the zero as missing lowers CV RMSE by 0.0063, every one of the 15 folds improves, and two thirds of the gain is on other rows (rows missing only the release clause go from 0.380 to 0.350), whose imputed-money slopes had been bent by the zero rows."
+    "> Model-based imputation is the second largest gain of the study: least squares lowers CV RMSE from 0.572 to 0.492 (mostly goalkeepers with missing goalkeeper attributes), the soft position to 0.423, and the per-pattern imputation of round 3 by a further 0.012. Without these models (median imputation, `r7_lr_clean`) the same map scores 0.555, and the best in-model substitute of round 7 0.520 on five folds, so the imputation models stay in the final pipeline."
 ))
 
 # [reg 56]
@@ -938,11 +926,7 @@ cells.append(code(
 cells.append(md(
     "#### Insights\n"
     "\n"
-    "> Position interactions are the decisive step: RMSE falls from 1.33 to 0.58, which shows the rating really is a different weighted sum for each position. Nine groups beat the twelve raw positions because left and right variants share a formula and fewer parameters are estimated. Restricting interactions to skill attributes, the age one-hot, and the money interactions each add a smaller, significant gain. The thermometer on the key columns is the largest round 2 gain (0.0028), and with the imputed-money slopes and the better position classifier the CV reaches 0.4047. A thermometer on every column overfits (0.414), 32 bins are worse than 16, and a separate goalkeeper copy of the age and money terms adds nothing, because the goalkeeper x attribute interactions already carry the keeper formula. In round 3 the two extra top edges (0.0010) and the age one-hot up to 38 (0.0011) each help on the pattern-imputation base, and together with the classifier squares they bring CV to 0.3888 (0.3881 with the classifier and thermometer changes below). More top edges (95/98/99.5) and ages up to 40 add nothing more.\n"
-    "\n"
-    "> Twice the L1 on the thermometer block (its columns are multiplied by 0.5 after standardization) adds a small but consistent 0.00014: the shape weights need more shrinkage than the linear terms.\n"
-    "\n"
-    "> The varying-coefficient terms are the second large gain of round 4. Among rows predicted above 78 the residual correlated with age, reactions, and potential, so older strong players were under-predicted. Letting the age slope vary with potential and reactions lowers CV RMSE by 0.0018, the three extensions (age-varying potential and reactions slopes, potential x reactions, money-varying age slope) by 0.0021 together, and the four score-test pairs by a further 0.0008. Eight score-test pairs are worse than four, and a reputation slope that varies with the level is worse too, since the reputation one-hot already carries the bonus."
+    "> Position x attribute interactions are the decisive step (RMSE 1.33 to 0.58 in round 1), and the thermometer codes, the age one-hot, the money terms, and the varying-coefficient pairs each add a smaller paired gain (table above). The final pipeline is this map with the imputation of Missing Values above."
 ))
 
 # [reg 69]
@@ -1024,7 +1008,7 @@ cells.append(code(
 cells.append(md(
     "#### Insights\n"
     "\n"
-    "> The rating is unimodal and roughly symmetric around 66, with thin tails towards 47 and 91. No resampling is needed, and the squared loss of linear regression matches the RMSE metric directly. Every rating is an integer, but rounding the predictions raises CV RMSE from 0.409 to 0.472: the residual (about 0.4) is too large for rounding to land on the right integer often enough, so predictions stay continuous."
+    "> The rating is unimodal around 66 with thin tails towards 47 and 91, so no resampling is needed and the squared loss matches the RMSE metric. Every rating is an integer, but rounding the predictions raised CV RMSE from 0.409 to 0.472 (the residual is too large to land on the right integer often enough), so predictions stay continuous."
 ))
 
 # [reg 81]
@@ -1051,7 +1035,7 @@ cells.append(md(
 
 # [reg 84]
 cells.append(md(
-    "The pipeline combines the preparation steps so they run in one consistent order. `RegPrep.fit` learns every statistic, imputation model, and the position classifier from the rows it receives, and `transform` only applies them."
+    "The pipeline combines the preparation steps so they run in one consistent order. `RegPrep.fit` learns every statistic, imputation model, and the position classifier from the rows it receives, and `transform` only applies them, so the training and test data are preprocessed separately with the training statistics."
 ))
 
 # [reg 85]
@@ -1060,10 +1044,10 @@ cells.append(code(
     "    prep = RegPrep(**cfg['prep']).fit(X_fit, y_fit)\n"
     "    return prep, [prep.transform(X_fit)] + [prep.transform(o) for o in others]\n"
     "\n"
-    "for name in ('regression_1', 'regression_2'):\n"
-    "    p, (a, b) = prepare(FINAL[name], X_tr, y_tr, X_va)\n"
-    "    print(f'{name}: train {a.shape}  val {b.shape}')\n"
-    "    print('    config:', FINAL[name]['prep'])"
+    "p, (a, b) = prepare(BEST, X_tr, y_tr, X_va)\n"
+    "print(f'final pipeline: train {a.shape}  val {b.shape}')\n"
+    "print('    config:', BEST['prep'])\n"
+    "print('    model:', BEST['model'])"
 ))
 
 # [reg 86]
@@ -1082,7 +1066,7 @@ cells.append(md(
 
 # [reg 88]
 cells.append(md(
-    "The target is `target`, the overall rating. The model is the course version `LinearRegressionScratch`, implemented from scratch with NumPy in `src/models/linear_regression.py` (G-01 to G-04). The Kaggle Submission section keeps the frozen `LinearRegressionGD` above, the same algorithm, so the submission files stay reproducible. The classification models of the template are listed below for completeness."
+    "The target is `target`, the overall rating. The model is the course version `LinearRegressionScratch`, implemented from scratch with NumPy in `src/models/linear_regression.py` (G-01 to G-04). The Kaggle model `FinalLinReg` (`src/kaggle/final_reg.py`) wraps the same pipeline and `LinearRegressionGD` of `src/kaggle/models.py`, the same algorithm, so the submission file stays reproducible. The classification models of the template are listed below for completeness."
 ))
 
 # [reg 89]
@@ -1169,12 +1153,10 @@ cells.append(code(
     "    if m.solver == 'gd':\n"
     "        print(f'    iterations {m.n_iter_}, zero weights {(m.coef_ == 0).sum()} of {m.coef_.size}')\n"
     "# the target is an integer: predict the mean of round(f), f ~ N(Xw + b, sigma^2) (see Improvements below)\n"
-    "sig_va = sigma_rows(FINAL['regression_1'], X_va)\n"
+    "sig_va = sigma_rows(X_va)\n"
     "record('GD + L1 (alpha 2e-4), rounded mean', rounded_mean(gd_models['GD + L1 (alpha 2e-4)'].predict(Xv), sig_va))\n"
     "# the integer rating is at most potensi + 1, and within potensi +- 1 from age 29 (support of the rounded value)\n"
-    "sup_va = support_rows(FINAL['regression_1'], X_va)\n"
-    "record('GD + L1, rounded mean, potensi support', rounded_mean(gd_models['GD + L1 (alpha 2e-4)'].predict(Xv), sig_va, support=sup_va))\n"
-    "record('GD + L2 (alpha 1e-5), rounded mean', rounded_mean(gd_models['GD + L2 (alpha 1e-5)'].predict(Xv), sig_va))\n"
+    "record('GD + L1, rounded mean, potensi support', rounded_mean(gd_models['GD + L1 (alpha 2e-4)'].predict(Xv), sig_va, support=support_rows(X_va)))\n"
     "\n"
     "# other from-scratch regressors of the references, on the plain numeric columns of the same matrix\n"
     "num = np.array([not any(t in n for t in ('=', '*', 'thr_', 'nan_', 'rep_')) for n in imp.names_])\n"
@@ -1236,9 +1218,7 @@ cells.append(code(
 cells.append(md(
     "#### Insights\n"
     "\n"
-    "> Batch gradient descent without momentum reaches the normal-equation solution on the plain matrix: after 13,849 iterations the weights differ by at most 1.71e-4, and the validation scores are the same (MAE 0.9257, RMSE 1.1932, R² 0.97082). Its objective only goes down, as the step 1/L guarantees, and ends about 1e-10 above the normal-equation objective. Mini-batch gradient descent (batch 256, 300 epochs) is still converging when it stops: its objective is still about 3e-2 above the minimum and falling, its weights differ from the normal equation by up to 0.96, and its validation RMSE is 1.2153 (R² 0.96974), 0.022 worse than batch. The reason is the step size. To stay safe for every batch, the mini-batch step uses the largest row norm instead of the curvature of the full data, so each step is much smaller. More epochs would likely close the gap.\n"
-    "\n"
-    "> Gradient descent reaches the normal equation solution: at this tolerance (1e-7) the L2 weights differ by at most 0.03 in standardized units (a few nearly collinear columns converge last) and the validation errors agree to four decimals. The submitted models run to tolerance 1e-9, where the test predictions agree within 7.1e-5. The interaction features cut RMSE to roughly a third of the plain linear model (1.19 to 0.38). L1 sets about 21% of the weights to exactly zero and gives the lowest error, but the differences between the penalties on one split are only in the fourth decimal."
+    "> Batch gradient descent without momentum reaches the normal-equation solution on the plain matrix (13,849 iterations, weights within 1.71e-4, the same RMSE 1.1932), while mini-batch gradient descent (batch 256, 300 epochs) stops before it converges (weights up to 0.96 away, RMSE 1.2153), because its step must stay safe for every batch. On the interaction matrix the L2 weights agree with the normal equation within 0.03 and the validation errors to four decimals, the interaction features cut RMSE from 1.19 to 0.38, and L1 sets about 21% of the weights to exactly zero with the lowest error, so the final model uses full-batch gradient descent with L1."
 ))
 
 # [reg 103]
@@ -1309,23 +1289,21 @@ cells.append(code(
 cells.append(md(
     "#### Insights\n"
     "\n"
-    "> On the plain matrix (L2 1e-5) both optimizers reach the normal-equation minimum, but Nesterov stops after 538 iterations against 13,849 for plain gradient descent, about 26 times fewer, and ends closer to the minimum (objective gap 1.0e-11 against 3.2e-10). The validation scores are the same to five decimals (RMSE 1.19323, R² 0.97082), as expected for two optimizers of the same convex loss.\n"
-    "\n"
-    "> On the interaction matrix (724 strongly correlated columns, L1 2e-4) the difference decides the result. Nesterov meets the tolerance after 4,467 iterations. Plain gradient descent is still 1.48e-2 above Nesterov's objective when it hits the 20,000-iteration cap, so its weights are not yet the L1 solution: it has 79 zero weights instead of 153, and its validation RMSE is 0.42271 against 0.38085 (MAE 0.32327 against 0.30004). Both use the same step 1/L and one gradient per iteration, so the momentum alone makes this gap. The figure shows plain gradient descent slowing down on the correlated matrix, while Nesterov keeps falling."
+    "> On the plain matrix (L2 1e-5) both optimizers reach the normal-equation minimum, but Nesterov stops after 538 iterations against 13,849 for plain gradient descent (about 26 times fewer) with the same validation scores. On the interaction matrix (724 correlated columns, L1 2e-4) plain gradient descent is still 1.48e-2 above Nesterov's objective at the 20,000-iteration cap, with 79 zero weights instead of 153 and validation RMSE 0.4227 against 0.3809, so the momentum alone decides the result and the final model uses it."
 ))
 
 # [reg 106]
 cells.append(md(
     "## Model Evaluation\n"
     "\n"
-    "This part compares the validation results of all models on the same split, including the final Kaggle model: the Linear Regression latent rating combined with the price likelihoods (`FinalRegressor`, `src/kaggle/final_reg.py`)."
+    "This part compares the validation results of all models on the same split, including the final Kaggle model `FinalLinReg` (`src/kaggle/final_reg.py`): the final pipeline, Linear Regression with gradient descent and L1 $\\alpha = 2 \\times 10^{-4}$ run to tolerance 1e-9, and the rounded mean with the `potensi` support, fitted on the training split only."
 ))
 
 # [reg 107]
 cells.append(code(
     "t0 = time.time()\n"
-    "final_val = FinalRegressor().fit(X_tr, y_tr)\n"
-    "FINAL_NAME = 'final: GD + L1 latent x price likelihoods'\n"
+    "final_val = FinalLinReg().fit(X_tr, y_tr)\n"
+    "FINAL_NAME = 'final: FinalLinReg (GD + L1, rounded mean, potensi support)'\n"
     "record(FINAL_NAME, final_val.predict(X_va))\n"
     "print(f'    fitted and predicted in {time.time() - t0:.0f} s')\n"
     "table = pd.DataFrame({k: {m: v[m] for m in ('MAE', 'RMSE', 'R2')} for k, v in results.items()}).T.sort_values('RMSE')\n"
@@ -1337,41 +1315,37 @@ cells.append(code(
 cells.append(md(
     "#### Insights\n"
     "\n"
-    "> The final model has the lowest error on the validation split: RMSE 0.260 and MAE 0.108, against 0.364 and 0.233 for the latent Linear Regression with the rounded mean and the `potensi` support alone, and 0.381 for the plain Linear Regression prediction. The small MAE shows that most players get their integer rating almost exactly, and the remaining error comes from a few players whose rating is chosen between two neighbouring integers. All gradient descent variants match the normal equation, the position interactions remove two thirds of the error of the plain model (1.19 to 0.38), and the reference regressors stay far behind (CART tree 1.02, KNN regression 1.18)."
+    "> The final model has the lowest validation error: RMSE 0.364, MAE 0.233, $R^2$ 0.9973 ($\\text{RMSE}_{norm}$ 0.948), against 0.381 for the plain Linear Regression output and 0.371 for the rounded mean without the `potensi` support, so both output steps help. All gradient descent variants match the normal equation, and the reference regressors stay far behind (CART tree 1.02, KNN regression 1.18)."
 ))
 
 # [reg 109]
 cells.append(md(
     "## Improvements (Optional)\n"
     "\n"
-    "This part covers the tuning that chose the submission. The final model is re-run here with repeated 5-fold cross-validation (3 repeats, 15 folds): every fold fits the feature pipeline, the latent Linear Regression, the position classifier, and the price models on its training rows only. The scores are reproduced live rather than copied, and the paired comparison uses the same 15 folds as every logged run."
+    "This part covers the tuning that chose the submission. The final model is re-run here with repeated 5-fold cross-validation (3 repeats, 15 folds): every fold fits the feature pipeline, the imputation regressions, the position classifier, and the Linear Regression on its training rows only. The scores are reproduced live rather than copied, and the paired comparison uses the same 15 folds as every logged run. In the paired gain, a negative value means a lower RMSE for the final model."
 ))
 
 # [reg 110]
 cells.append(code(
     "def final_fold(dtr, ytr, dfs):\n"
-    "    model = FinalRegressor().fit(dtr, ytr)\n"
+    "    model = FinalLinReg().fit(dtr, ytr)\n"
     "    return [model.predict(d) for d in dfs]\n"
     "\n"
     "X_all = train_df.drop(columns='target')\n"
     "t0 = time.time()\n"
     "cv_final = repeated_cv('reg', X_all, y_all, final_fold, n_jobs=CFG.N_JOBS, return_oof=True)\n"
-    "print(f\"final model: CV RMSE {cv_final['cv']:.5f} (std {cv_final['std']:.5f}), {time.time() - t0:.0f} s\")\n"
-    "for ref, label in [('r5_final_regression_1', 'round 5 submission (rounded mean, potensi support)'),\n"
-    "                   ('r4_k4_l1_2e-4', 'round 4 Linear Regression')]:\n"
+    "print(f\"final model: CV RMSE {cv_final['cv']:.5f} (std {cv_final['std']:.5f}, train {cv_final['train']:.5f}), {time.time() - t0:.0f} s\")\n"
+    "for ref, label in [('r5_final_regression_1', 'logged run of this model (round 5b)'), ('r4_k4_l1_2e-4', 'round 4 Linear Regression (no rounded mean)'),\n"
+    "                   ('r7_lr_clean', 'round 7, median imputation and no position classifier')]:\n"
     "    d, se = paired(dict(folds=LOG.loc[ref, 'folds']), cv_final)\n"
     "    print(f'    vs {label}: {d:+.5f} +/- {se:.5f} (2 SE), {sum(np.array(cv_final[\"folds\"]) < np.array(LOG.loc[ref, \"folds\"]))} of 15 folds better')"
 ))
 
 # [reg 111]
 cells.append(code(
-    "# the ten adopted steps of round 6, each paired with the model of its time (the closest logged run where the final\n"
-    "# setting differs: bandwidth 0.04 in step 4, wage weight 10 in step 5)\n"
-    "ADOPTED = ['r6_sigma_rows_a0.3', 'r6_pos_mix_drop0.0', 'r6_sigma_base_s00.235_sgk0.32_sna0.36_a0.25',\n"
-    "           'r6_clause_league_league4.0_bw0.045', 'r6_clause_wage_ws12.0', 'r6_powers_cn0.5', 'r6_tiers_kw_ridge0.2',\n"
-    "           'r6_tiers_kw_ridge0.1', 'r6_tiers_kw_ridge0.05', 'r6_tiers_kw_fl0.007']\n"
-    "print(f\"{int(LOG.index.str.startswith('r6_').sum())} round 6 runs; the adopted steps:\")\n"
-    "display(LOG.loc[ADOPTED, ['cv', 'gain', 'two_se', 'wins']].round(5))\n"
+    "R7 = [n for n in LOG.index if n.startswith('r7_')]\n"
+    "print(f\"{len(LOG)} logged runs; round 7 runs (no helper models), on the same 15 folds:\")\n"
+    "display(LOG.loc[R7, ['hypothesis', 'cv', 'std', 'gap']].round(5))\n"
     "order = LOG.reset_index()\n"
     "fig, ax = plt.subplots(figsize=(12, 5))\n"
     "ax.plot(order.index, order['cv'], 'o', color=CFG.REFERENCE, ms=3, label='experiment')\n"
@@ -1386,7 +1360,7 @@ cells.append(code(
 cells.append(md(
     "#### Insights\n"
     "\n"
-    "> The live 15-fold run reproduces the logged cross-validation of the final model exactly (RMSE 0.25945). It beats the round 5 submission (rounded mean with the `potensi` support) on all 15 folds by 0.098 ± 0.003, and the round 4 Linear Regression by 0.117 ± 0.003.\n\n> Round 6 adopted ten steps, each with a paired gain above two standard errors over the model of its time. The largest came from where the error analysis pointed: the price likelihood of players without a position is mixed over the position groups (-0.0050), the market-value model is far less regularized (ridge 0.45 to 0.05, about -0.006), the latent spread follows the information each row has (-0.0019 together), and release-clause neighbours are matched by league and wage, which favours players who likely share a club and therefore its clause / value ratio (the data has no club column, so this reading is an interpretation) (-0.0017 together). The search stopped after thirteen runs in a row without such a gain, the last three with a heavier-tailed latent prior, which was clearly worse."
+    "> The live 15-fold run reproduces the logged cross-validation of this model exactly (CV RMSE 0.35770, std 0.0067, the same on every fold). It beats the round 4 Linear Regression by 0.0191 ± 0.0010 and the round 7 pipeline without imputation models by 0.198 ± 0.008, on all 15 folds, which is why it is the final model after the user's ruling (Q-16)."
 ))
 
 # [reg 113]
@@ -1419,6 +1393,12 @@ cells.append(code(
     "                 'max |coef diff|': np.abs(gd_models[name].coef_ - skm.coef_).max()})\n"
     "    results[name]['sk_pred'] = p\n"
     "comp = pd.DataFrame(rows).set_index('model')\n"
+    "# the CART regression tree of the references against DecisionTreeRegressor with the same depth and leaf size\n"
+    "tree_sk = np.clip(DecisionTreeRegressor(max_depth=10, min_samples_leaf=10, random_state=CFG.SEED).fit(Xt[:, num], y_tr).predict(Xv[:, num]), Y_MIN, Y_MAX)\n"
+    "ours_tree = results['CART regression tree (depth 10, leaf 10)']\n"
+    "print(f\"CART (depth 10, leaf 10): from scratch MAE {ours_tree['MAE']:.4f} RMSE {ours_tree['RMSE']:.4f} R2 {ours_tree['R2']:.5f} | \"\n"
+    "      f\"DecisionTreeRegressor MAE {mean_absolute_error(y_va, tree_sk):.4f} RMSE {rmse(y_va, tree_sk):.4f} R2 {r2_score(y_va, tree_sk):.5f} | \"\n"
+    "      f\"equal predictions {np.mean(np.isclose(ours_tree['pred'], tree_sk)):.3f}\")\n"
     "comp.round(5)"
 ))
 
@@ -1453,7 +1433,9 @@ cells.append(code(
 cells.append(md(
     "#### Insights\n"
     "\n"
-    "> Each from-scratch model matches its scikit-learn counterpart in MAE, RMSE, and $R^2$, and the coefficients agree closely, since both solve the same convex problem. This validates the gradient descent implementation, the unpenalized bias, and the proximal L1 step. The residual plots show no trend against the prediction and a roughly constant spread, as expected from a well-specified linear model."
+    "> Each from-scratch model matches its scikit-learn counterpart in MAE, RMSE, and $R^2$ to the fourth decimal and the weights agree within 0.08, which validates the gradient descent, the unpenalized bias, and the proximal L1 step. The residual plots show no trend against the prediction and a roughly constant spread.\n"
+    "\n"
+    "> Our CART regression tree and `DecisionTreeRegressor` with the same depth and leaf size give almost the same predictions (95.8% equal, RMSE 1.0238 against 1.0219), the rest coming from ties between equally good thresholds. Both stay far behind the Linear Regression, so the tree remains a comparator."
 ))
 
 # [reg 118]
@@ -1483,7 +1465,7 @@ cells.append(code(
 cells.append(code(
     "path = CFG.MODEL_DIR / 'regression_final.pkl'\n"
     "final_val.save(path)\n"
-    "same = np.array_equal(FinalRegressor.load(path).predict(X_va), final_val.predict(X_va))\n"
+    "same = np.array_equal(FinalLinReg.load(path).predict(X_va), final_val.predict(X_va))\n"
     "print(f'final model -> {path.name}  identical predictions: {same}')"
 ))
 
@@ -1498,17 +1480,21 @@ cells.append(md(
 
 # [reg 122]
 cells.append(md(
-    "The final pipeline and model are fitted on the original training set, and the test set is only transformed. The submission comes from `FinalRegressor`, the same class as `python -m src.kaggle.submit_final reg`, which fixes its math threads to one. The SHA-256 of the written file is compared with the hash of the file that was uploaded to Kaggle (`output/submissions/submitted.json`), so this run proves that it reproduces the submission byte for byte."
+    "The final pipeline and model are fitted on the original training set, and the test set is only transformed. The submission comes from `FinalLinReg`, the same class as `python -m src.kaggle.submit_final reg`, fitted with the math-thread count recorded with the uploaded file (`blas_threads` in `output/submissions/submitted.json`), because the last bits of a long gradient descent depend on how the sums are split across threads. The SHA-256 of the written file is compared with the hash of the file that was uploaded to Kaggle (`output/submissions/submitted.json`), so this run proves that it reproduces the submission byte for byte."
 ))
 
 # [reg 123]
 cells.append(code(
     "X_full, y_full = train_df.drop(columns='target'), y_all\n"
+    "uploaded = json.loads((CFG.SUB_DIR / 'submitted.json').read_text(encoding='utf-8'))['regression_final.csv']\n"
+    "# the math-thread count the uploaded file was computed with (None: the library default)\n"
+    "threads = uploaded.get('blas_threads', CFG.BLAS_THREADS)\n"
     "t0 = time.time()\n"
-    "final_model = FinalRegressor().fit(X_full, y_full)\n"
-    "pred_test = final_model.predict(test_df)\n"
+    "with threadpool_limits(limits=threads):\n"
+    "    final_model = FinalLinReg().fit(X_full, y_full)\n"
+    "    pred_test = final_model.predict(test_df)\n"
     "path, digest = write('regression_final', 'reg', pred_test, test_df, sample_df)\n"
-    "uploaded = json.loads((CFG.SUB_DIR / 'submitted.json').read_text(encoding='utf-8'))[path.name]\n"
+    "print('math threads:', threads)\n"
     "print(f'{path.name}: {len(pred_test)} rows, mean {pred_test.mean():.3f}, fitted in {time.time() - t0:.0f} s')\n"
     "print(f'sha256 {digest}')\n"
     "print(f\"uploaded {uploaded['date']}: public RMSE {uploaded['public']}, sha256 {uploaded['sha256']}\")\n"
@@ -1558,12 +1544,12 @@ cells.append(code(
 
 # [reg 131]
 cells.append(code(
-    "coef = pd.Series(final_model.latent_.coef_, index=final_model.prep_.names_)\n"
+    "coef = pd.Series(final_model.lr_.coef_, index=final_model.prep_.names_)\n"
     "attrs = ['reaksi', 'ketenangan', 'umpan_pendek', 'penyelesaian', 'tekel_berdiri', 'kiper_refleks', 'kiper_menyelam']\n"
     "groups_shown = ['GK', 'CB', 'ST']\n"
     "slopes = pd.DataFrame({g: [coef.get(f'{g}*{a}', 0.0) for a in attrs] for g in groups_shown\n"
     "                       if any(n.startswith(f'{g}*') for n in final_model.prep_.names_)}, index=attrs)\n"
-    "print('latent Linear Regression: position-specific slope offsets (standardized units, relative to the reference group):')\n"
+    "print('final Linear Regression: position-specific slope offsets (standardized units, relative to the reference group):')\n"
     "display(slopes.round(3))\n"
     "print(f'test prediction mean {pred_test.mean():.3f} (train target mean {y_all.mean():.3f}), std {pred_test.std():.3f} (train {y_all.std():.3f})')\n"
     "print(f\"test players with a market value: {np.mean(test_df['nilai_pasar'] > 0):.3f} (train {np.mean(train_df['nilai_pasar'] > 0):.3f}); \"\n"
@@ -1574,7 +1560,7 @@ cells.append(code(
 cells.append(md(
     "#### Insights\n"
     "\n"
-    "> The error now follows the price information. Players with a market value are predicted within RMSE 0.212, players with only a release clause within 0.404, and the 194 players with neither within 0.62, where only the attributes speak. Goalkeepers remain the hardest position (0.318): their latent prediction is less precise to begin with, which is why their prior spread is 0.32 against 0.235 for outfield players. The extremes of the rating range are harder (0.33 below 60 and above 80), where fewer training players are available. 91.8% of the players are within half a point of their rating, and only 0.14% are more than 1.5 points away.\n\n> The latent Linear Regression reads like a rating formula: relative to the reference group, goalkeepers put large weights on reflexes and diving and a negative one on short passing, centre backs on standing tackles, and strikers on finishing. The test predictions have the same mean and spread as the training target (65.85 and 6.96 against 65.73 and 6.99), and the test set has the same share of players with a market value (0.848 against 0.850) and without a position (0.040 against 0.044), so the price information that drives the model is equally available on test."
+    "> The remaining error is small and even: 83.2% of the players are within half a point of their rating and 0.11% beyond 1.5; goalkeepers (0.42) and players without a position (0.48) are the hardest groups, and players with neither a market value nor a release clause reach 0.62 against 0.34 with a market value. The test predictions have the same mean and spread as the training target (65.84 and 6.96 against 65.73 and 6.99), and the slopes read like rating formulas (goalkeepers weigh reflexes and diving, centre backs standing tackles, strikers finishing)."
 ))
 
 # ---------------------------------------------------------------------------
