@@ -606,3 +606,147 @@ Paired on `r5e_lap_w300` (cont.): C 0.02 gives the same 15 folds (+0.000000), NC
 New `classification_1.csv` sha256 `d5c7cf5d…`. Uploaded so far: the two-block submission 1 (CV 0.99259, public 0.99050) and submission 2 (public 0.98982); the four-block file still has to be uploaded.
 
 Public leaderboard of the four-block `classification_1.csv` (uploaded 2026-11-29): **0.99139**, +0.00089 over the two-block file (0.99050); CV expected +0.00026, within the public AUC noise of about ±0.003. Recorded only; the choice stays CV-based.
+
+## 2026-12-03 — classification histogram kernel
+
+The Kaggle public leaderboard listed G09 at 0.99304 and G06 at 0.99243. G09's public main at commit 2915ac15e02f1555b2b95cb03bc0df922a9f103e and classification PRs 3–5 did not link that leaderboard entry to a particular model. Their pooled five-fold benchmark reports scratch OOF AUC 0.9608 KNN, 0.9639 CART, 0.9796 logistic regression and 0.9066 Gaussian NB. PR 4 describes 16-bin histogram NB and mutual-information feature ranking. References: https://github.com/gelatonnn/IF3070_G09_YesWeRHackers/pull/4 and https://github.com/gelatonnn/IF3070_G09_YesWeRHackers/blob/2915ac15e02f1555b2b95cb03bc0df922a9f103e/classification_notebook_final/output/bonus/sklearn_comparison.png .
+
+G06's independent candidate adds a histogram kernel to its sharper single SVM. Feature percentiles and smoothed class association weights are fitted from the training fold. The 16 rank bins use a separate missing category. Weighted bin disagreement D gives the extra kernel 150 exp(-4D).
+
+| Mean fold AUC | Seed 0 (screen) | Seed 1 | Seed 2 | All 15 folds |
+|---|---:|---:|---:|---:|
+| Sharper reference | 0.993252 | 0.993145 | 0.992988 | 0.993128 |
+| Plus histogram | 0.993313 | 0.993185 | 0.993020 | 0.993173 |
+
+8/15 paired folds improved (3/5 on seed 0 and 5/10 in the other two seeds). The positive difference is small. Rank and log-odds distances did not beat the reference across the ten confirmation folds. Additional seed-0 screens tested structural URL/page features, a pairwise squared-hinge ranking objective and local Fisher distances; none beat the histogram candidate. Public AUC of the new file is unverified.
+
+Reproduce with `python -m src.kaggle.exp_cls_rank_features --export hist` or the histogram export at the end of `src/experiments/kaggle_classification.ipynb`.
+
+### Classification follow-up, 2026-12-03
+
+The user reported public AUC 0.99255 for classification_hist.csv. Public target 0.99304. All variants below fit a single scratch SVM. Seed 0 selected settings, followed by paired comparisons on seeds 1 and 2. These repeat splits of the same training rows.
+
+| Kernel or margin change | Selection seed AUC | Mean AUC on two confirmation seeds | Mean of all 15 folds | Fold wins vs reference |
+|---|---:|---:|---:|---:|
+| Histogram reference | 0.99331345 | 0.99310294 | 0.993173 | — |
+| Adaptive margin, 0.3 | 0.99336531 | 0.99314133 | 0.993216 | 9 |
+| Bounded distance | 0.99335015 | 0.99313340 | 0.993206 | 11 |
+| Supervised intervals | 0.99337405 | 0.99315529 | 0.993228 | 11 |
+
+Preferred CSV: classification_hist_interval.csv. Interval boundaries, feature weights and kernel reference rows are fit on training rows only. The team reported a public AUC of 0.99262, up 0.00007 over the histogram reference and 0.00042 below the target. Reproduction: final sections of kaggle_classification.ipynb. Fold comparisons: exp_cls_intervals, exp_cls_landmarks and exp_cls_bounded under src/kaggle.
+
+## Round 6 (2026-12-03): final kernel, error analysis, and the plateau
+
+Same 15 folds. A change counts only when its paired gain over the 15 folds is larger than two standard errors (2 SE), measured against the reference of its time. Reference at the start: the uploaded supervised-interval SVM (`exp_cls_intervals`, setting `interval`, CV 0.993228, public 0.99262). Code: `src/kaggle/exp6.py` caches the reference kernel of every fold (`data/cache_r6/`, git-ignored) and the out-of-fold decision values (`output/eda/oof_r6_cls.npz`), so a candidate block only costs its own computation and one SMO run; `src/kaggle/final_cls.py` (`FinalSVM`) is the final model as one class (fit, predict_proba, save, load), used by `python -m src.kaggle.submit_final cls` and by the final notebook. The cached reference reproduces the logged CV exactly (0.9932282), and `FinalSVM` reproduces the cached NCA weights of fold 0 exactly (AUC 0.992259 against 0.992262, a float summation-order difference).
+
+### R6 error analysis (out-of-fold decision values of the reference)
+
+- The ranking errors are concentrated: the 100 hardest training rows carry 39% of all misordered pairs, the 400 hardest 66%.
+- Rows with a NaN are not harder (rank-loss ratio 0.96 to 1.26 per NaN column), so imputation is not a lever.
+- No leakage through `id` or row order: AUC of the id as a number 0.5002, of the row index 0.5129, lag-1 label correlation 0.019.
+- The hardest rows are exceptions inside their domain group: of the 50 hardest rows, 42% have training rows with the same domain record, and the majority label of those neighbours agrees with the row's own label in only 52% of cases (90% over all rows). Their label differs from the rest of the domain, which no domain-level feature can explain.
+- Exact repeats of feature blocks add nothing: the URL block (37 columns) repeats for 0.3% of the rows, the host block never (its ratio columns carry jitter), and the page block for 13% (mostly empty pages, already a known group).
+- Domain pairs (same domain record) agree on the label in 97.5% of cases when `indeks_google` is equal and in only 35.4% when it differs; PageRank equal / different 88.1% / 79.8%.
+
+### R6 runs (paired vs the reference of their time)
+
+| Run | CV | gain ± 2 SE | folds better | > 2 SE |
+| --- | --- | --- | --- | --- |
+| `r6_c_scale_m0.7` / `m1.4` (C x 0.7 / x 1.4) | 0.993229 | +0.000000 ± 0.000001 | 5/15 | no: no dual coefficient reaches C, the SVM is effectively hard-margin |
+| `r6_reweight_linear0.7` / `1.4` | 0.993231 / 0.993195 | +0.000003 / -0.000033 | 8 / 4 | no |
+| `r6_reweight_maprbf50` / `200` | 0.993232 / 0.993217 | +0.000004 / -0.000011 | 8 / 6 | no |
+| `r6_reweight_ncarbf200` / `450` | 0.993191 / 0.993246 | -0.000038 / +0.000018 ± 0.000031 | 2 / 10 | no |
+| `r6_reweight_ncalap200` | 0.993197 | -0.000031 | 2 | no |
+| **`r6_reweight_ncalap450`** | **0.993250** | **+0.000022 ± 0.000018** | **11/15** | **yes: new reference** |
+| `r6_reweight_domain120` / `320` | 0.993226 / 0.993179 | -0.000002 / -0.000049 | 8 / 3 | no |
+| `r6_reweight_hist90` / `250` | 0.993232 / 0.993204 | +0.000003 / -0.000024 | 7 / 5 | no |
+| `r6_reweight_interval90` / `250` | 0.993223 / 0.993205 | -0.000005 / -0.000024 | 6 / 5 | no |
+
+Paired vs `r6_reweight_ncalap450` (0.993250):
+
+| Run | Idea | CV | gain ± 2 SE | folds better |
+| --- | --- | --- | --- | --- |
+| `r6_reweight_ncalap650` | Laplacian weight 650 | 0.993260 | +0.000010 ± 0.000023 | 9 |
+| `r6_reweight_ncarbf450.0_ref0.993250` | NCA-RBF weight 450 | 0.993257 | +0.000007 ± 0.000029 | 10 |
+| `r6_power_p2.0` | NCA weights raised to 2 instead of 1.5 | 0.993251 | +0.000001 ± 0.000037 | 10 |
+| `r6_product_...b2.0` | + 100 x domain block x NCA-RBF block (product kernel) | 0.993265 | +0.000015 ± 0.000028 | 8 |
+| `r6_product_...b4.0` | + 100 x domain block x histogram block | 0.993258 | +0.000008 ± 0.000026 | 6 |
+| `r6_pseudo_q0.5_seeds0` | self-training (Q-12): refit the whole pipeline on the training fold + the 50% most confident test rows with their predicted labels (seed 0 folds, paired with the plain fit of the same code) | 0.993323 vs 0.993392 | -0.000070 ± 0.000121 | 2/5 |
+| `r6_domain_cond_idx1.0` / `0.85` / `0.7` / `0.5` | domain block only between rows with the same `indeks_google` (product with an indicator kernel, full or soft) | 0.993286 / 0.993295 / 0.993298 / 0.993291 | +0.000036 to +0.000048 ± 0.00006 to 0.00011 | 9 to 11 |
+| `r6_domain_cond_idx1.0_w300.0` | same, weight 300 | 0.993289 | +0.000039 ± 0.000131 | 10 |
+| `r6_domain_cond_idx1.0_pr0.5` / `idx0.7_host0.5` | also PageRank / hostname length | 0.993241 / 0.993230 | -0.000009 / -0.000020 | 5 / 4 |
+
+The index-conditioned domain block moves the mean in the right direction in every setting, but its fold-to-fold spread is about three times the effect, so it never passes 2 SE and is not adopted.
+
+Second pass after the first plateau (new directions, same reference `r6_reweight_ncalap450`):
+
+| Run | Idea | CV | gain ± 2 SE | folds better |
+| --- | --- | --- | --- | --- |
+| `r6_domain_signed_b200.0` / `b300.0` / `b450.0` | + b x domain block x s(a) s(b), s = +1 / -1 by `indeks_google`: same-domain rows with a different index become anti-similar (PSD product kernel) | 0.993272 / 0.993203 / 0.993070 | +0.000022 ± 0.000153 / -0.000047 / -0.000180 | 8 / 5 / 3 |
+| `r6_c_scale_m0.1` / `m0.03` | a real soft margin: C x 0.1 / x 0.03, so the dual coefficients of the exception rows are capped | 0.992924 / 0.990816 | -0.000326 / -0.002434 | 1 / 0 |
+| `r6_hist_bins_k16.0_expo0.6` | check: the reference histogram rebuilt by the new code | 0.993250 | 0.000000 | 0 |
+| `r6_hist_bins_k32.0` / `k8.0` | 32 / 8 rank bins per feature | 0.993261 / 0.993241 | +0.000011 ± 0.000037 / -0.000008 | 8 / 6 |
+| `r6_interval_pen_p3.0` / `p12.0` | interval penalty 3 / 12 instead of 6 | 0.993226 / 0.993196 | -0.000024 / -0.000053 | 4 / 4 |
+
+Capping the exception rows hurts clearly, as the edited-nearest-neighbour runs of round 5 already showed: those rows carry signal for their neighbours.
+
+Third pass (10:19 to 11:16 WIB, new directions, paired vs `r6_reweight_ncalap450` until a step passes). Code: new variants in `src/kaggle/exp6.py` (`normalize`, `indicator`, `segment_nca`, `cond_block`, `cond_local`, `group_scale`, `nca_l1`, `segment_power`).
+
+| Run | Idea | CV | gain ± 2 SE | folds better |
+| --- | --- | --- | --- | --- |
+| `r6_normalize_t1.0` | cosine normalization of the whole kernel, k(a, b) / sqrt(k(a, a) k(b, b)) (only the linear block varies in norm: k(a, a) from 1,300 to 7,260) | 0.993205 | -0.000045 ± 0.000038 | 5 |
+| `r6_group_scale_kind3.0_m0.5` / `m1.5` / `m2.0` | thermometer bits of the map scaled inside the linear block | 0.993218 / 0.993262 / 0.993262 | -0.000032 / +0.000012 / +0.000012 | 4 / 9 / 7 |
+| `r6_group_scale_kind1.0_m0.5` / `m2.0` | raw z columns of the map, same | 0.993264 / 0.993202 | +0.000014 / -0.000048 | 10 / 3 |
+| `r6_group_scale_kind5.0_m2.0` | bit x column products, same | 0.993266 | +0.000016 ± 0.000020 | 8 |
+| `r6_group_scale_kind6.0_m0.0` / `m0.25` / `m0.5` / `m2.0` | the `indeks_google` copy of the thermometer code, same | 0.993276 / 0.993282 / 0.993264 / 0.993213 | +0.000026 ± 0.000045 / +0.000032 ± 0.000029 / +0.000014 / -0.000037 | 8 / 8 / 8 / 2 |
+| `r6_cond_block_w150.0_which2.0` | + 150 x NCA-RBF counted only between rows with the same `indeks_google` | 0.993274 | +0.000024 ± 0.000030 | 11 |
+| `r6_cond_block_w150.0_which3.0` / `w300.0` | + NCA-Laplacian, same | 0.993266 / 0.993262 | +0.000016 / +0.000012 | 8 / 7 |
+| `r6_cond_block_w100.0_which6.0` | + map RBF, same | 0.993225 | -0.000025 | 5 |
+| `r6_cond_local_s0.3` / `s0.6` / `s0.9` | every local block scaled by 1 - s between rows with a different `indeks_google` | 0.993246 / 0.993166 / 0.993000 | -0.000004 / -0.000084 / -0.000250 (2 SE up to 0.00017) | 8 / 5 / 5 |
+| **`r6_segment_nca_w150.0`** | **+ 150 x RBF inside each `indeks_google` group, with an NCA metric learned on the training rows of that group only (block-diagonal, so PSD)** | **0.993301** | **+0.000051 ± 0.000026** | **14** |
+
+`r6_group_scale_kind6.0_m0.25` passed 2 SE by a hair with 8 of 15 folds; the segment block passed with 14 of 15 and the largest gain of the round, so the segment block was promoted first (`exp6 promote segment_nca --opt w=150`, new reference CV 0.9933013) and the group scale was tested again on top of it.
+
+The two group metrics differ (full training rows, weights normalized to sum 1): without a Google index the NCA puts the most weight on `favicon_eksternal` 0.053, `jumlah_tanda_hubung` 0.053, `domain_di_merek` 0.052, `kata_terpendek_mentah` 0.050 (pooled metric 0.020, 0.045, 0.015, 0.014); with an index on `panjang_hostname` 0.044, `domain_dengan_copyright` 0.044, `jumlah_tanda_hubung` 0.042, `lalu_lintas_web` 0.038. The correlation of the log weights between the groups is 0.68 (0.77 and 0.82 with the pooled metric). The pooled metric restricted to same-index pairs (`cond_block`, +0.000024) gives about half of the gain; the other half comes from the group's own feature weights.
+
+Domain-record frequency (EDA, no run): 6,800 of the 8,021 training rows have a unique domain record (age, registration, traffic) and 84 share it with one other row, so a count feature has almost no support; the log count over train and test adds nothing to the OOF decision value (log-likelihood -793.8 -> -793.2 with two extra parameters).
+
+Paired vs `r6_segment_nca_w150.0` (0.993301):
+
+| Run | Idea | CV | gain ± 2 SE | folds better |
+| --- | --- | --- | --- | --- |
+| `r6_reweight_segment100.0` / `250.0` | segment block weight | 0.993294 / 0.993300 | -0.000007 / -0.000002 | 4 / 6 |
+| `r6_group_scale_kind6.0_m0.25_ref0.993301` | `indeks_google` copy x 0.25 in the linear block | 0.993329 | +0.000027 ± 0.000032 | 8 |
+| **`r6_group_scale_kind6.0_m0.5_ref0.993301`** | **`indeks_google` copy x 0.5 in the linear block** | **0.993322** | **+0.000021 ± 0.000018** | **9: passes, new reference (CV 0.9933219)** |
+| `r6_reweight_ncarbf200.0_ref0.993301` | pooled NCA-RBF weight 200 | 0.993299 | -0.000002 | 7 |
+| `r6_segment_nca_w150.0_col4.0` | + a second segment block inside the `alamat_ip` groups | 0.993280 | -0.000021 ± 0.000039 | 7 |
+
+With the segment block in the kernel, the linear block's copy of the thermometer code for `indeks_google = 1` (the index-specific shapes of round 2) is worth less: the group structure is now carried by a local block as well.
+
+Paired vs `r6_group_scale_kind6.0_m0.5_ref0.993301` (0.993322):
+
+| Run | Idea | CV | gain ± 2 SE | folds better |
+| --- | --- | --- | --- | --- |
+| `r6_group_scale_kind6.0_m0.5_ref0.993322` (again) | the copy x 0.25 in total | 0.993320 | -0.000002 ± 0.000042 | 5 |
+| `r6_reweight_segment200.0` | segment block weight 200 | 0.993320 | -0.000002 ± 0.000009 | 7 |
+| `r6_reweight_ncalap350.0` | NCA-Laplacian weight 350 | 0.993314 | -0.000007 ± 0.000014 | 6 |
+| `r6_reweight_linear0.85` | linear block weight 0.85 | 0.993315 | -0.000007 ± 0.000015 | 6 |
+| `r6_indicator_w50.0` | + 50 [same `indeks_google`] (a separate offset per group) | 0.993297 | -0.000025 ± 0.000023 | 6 |
+| `r6_segment_nca_w150.0_col5.0` | + a second segment block inside the `domain_di_judul` groups | 0.993308 | -0.000014 ± 0.000037 | 8 |
+| `r6_segment_nca_w150.0_lap1.0` | + a Laplacian block inside the `indeks_google` groups (square roots of the group weights) | 0.993310 | -0.000012 ± 0.000029 | 5 |
+| `r6_nca_l1` | Laplacian block weights learned by NCA for the L1 distance itself (soft-neighbour objective with \|a_d - b_d\| in place of the square, 2,000-row subsample) instead of the square roots of the RBF weights | 0.993313 | -0.000009 ± 0.000050 | 6 |
+| `r6_segment_power_p1.0` / `p2.0` | group NCA weights raised to 1 / 2 instead of 1.5 | 0.993305 / 0.993328 | -0.000017 ± 0.000016 / +0.000006 ± 0.000013 | 6 / 9 |
+
+A variant run again against a later reference is logged in `classification_results.jsonl` with the suffix `_ref<reference CV>`, so every run keeps its own row (the final notebook reads the log by name). Runs that were still reading the cached kernels when a promotion was due (`nca_l1` twice, the `domain_di_judul` segment run once) were stopped before they finished and run again on the new reference, so a promotion never rewrote a kernel under a running comparison; only the clean reruns are logged.
+
+### Round 6 plateau and final choice (classification)
+
+After the first plateau (22 runs in a row without a gain above 2 SE after `r6_reweight_ncalap450`: self-training, product kernels, a sharper NCA metric, a domain block conditioned on or signed by the Google index, a real soft margin, histogram and interval settings), the third pass turned the error analysis into a new block: a metric learned inside each `indeks_google` group (`r6_segment_nca_w150.0`, +0.000051 ± 0.000026, 14 of 15 folds), and on top of it a smaller index copy in the linear block (`r6_group_scale_kind6.0_m0.5_ref0.993301`, +0.000021 ± 0.000018, 9 of 15). The ten runs after that step give no paired gain above 2 SE (group-scale again, segment weight 200, Laplacian weight 350, linear weight 0.85, an index offset, a second segment block on `domain_di_judul`, a segment Laplacian, L1-NCA weights, segment power 1 and 2), so classification is at its plateau and the search stops at 11:16 WIB (rule of the round: 10 runs without a gain above 2 SE). Round 6 CV: 0.993228 (interval SVM) -> 0.993322.
+
+| File | Model | CV AUC (cached folds) | Public AUC |
+| --- | --- | --- | --- |
+| `classification_final.csv` (sha256 `a5f06971...`, uploaded 2026-12-03 11:16 WIB, ref 59285212) | `FinalSVM`: linear(phi, `indeks_google` copy x 0.5) + 100 RBF(phi) + 300 NCA-RBF(z) + 450 NCA-Laplacian(z) + 200 domain + 150 histogram + 150 interval + 150 group NCA-RBF(z), C 0.01, Platt | **0.993322** | 0.99258 |
+| `archive/classification_final_8block.csv` (sha256 `48f19bbd...`, 10:48 WIB, ref 59284388) | same without the index-copy scale | 0.993301 | 0.99259 |
+| `archive/classification_final_7block.csv` (sha256 `d6d77874...`, 04:40 WIB, ref 59272091) | seven blocks (no group block) | 0.993250 | 0.99267 |
+
+By CV the last file is the best (+0.000072 over the seven-block file, each of the two steps above 2 SE), and it stays the final submission. Its public score is 0.00009 lower than the seven-block file's, the opposite direction of CV but far inside the public noise (about ±0.003 on 30% of the test rows, roughly 1,000 rows); the public score was recorded and not used for the choice. The public target 0.99304 (another team) stays 0.00037 above our best public score (0.99267) and was not reached. Kaggle reported "2 submissions remaining today" after the third upload of 2026-12-02 (UTC), so the effective limit of these competitions is 5 per day, not 10; on 2026-12-03 (UTC) two classification uploads were used.

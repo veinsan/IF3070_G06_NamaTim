@@ -1,0 +1,38 @@
+{
+  "regression_final.csv": {
+    "sha256": "c6aca9c1eb7c5fffb1205d93df9c99e57c78f9b8d7bfe715c4e044e9bdb0d2fd",
+    "date": "2026-12-03 06:48 WIB",
+    "kaggle_ref": 59275173,
+    "cv": 0.25945,
+    "public": 0.26354,
+    "model": "FinalRegressor (src/kaggle/final_reg.py), round 6 steps 1 to 10",
+    "previous": {
+      "sha256": "3109561927a00b5a0f6fc931325612a6293dc713f48d95b8312fb479db385197",
+      "kaggle_ref": 59271500,
+      "cv": 0.26756,
+      "public": 0.27214
+    }
+  },
+  "classification_final.csv": {
+    "sha256": "a5f06971fd9741b56c08093c38d21a13f873017d7011ab1fc705f007dfc9a250",
+    "date": "2026-12-03 11:16 WIB",
+    "kaggle_ref": 59285212,
+    "cv": 0.99332,
+    "public": 0.99258,
+    "model": "FinalSVM (src/kaggle/final_cls.py), eight-block kernel, round 6 (NCA-Laplacian weight 450, indeks_google group block, index copy x 0.5 in the linear block)",
+    "previous": {
+      "sha256": "d6d7787435b0fa9e385486307afc86adb7c0f67bca4cb52643abcbae4945dee1",
+      "kaggle_ref": 59272091,
+      "cv": 0.99325,
+      "public": 0.99267,
+      "model": "seven-block kernel (archive/classification_final_7block.csv)"
+    },
+    "intermediate": {
+      "sha256": "48f19bbd2a56993d32632b770a8b0d9f6639ac000dc813f5e0bffa3be28d92dd",
+      "kaggle_ref": 59284388,
+      "cv": 0.993301,
+      "public": 0.99259,
+      "model": "eight-block kernel without the index-copy scale (archive/classification_final_8block.csv)"
+    }
+  }
+}

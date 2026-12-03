@@ -16,7 +16,7 @@ PRICE_GROUP = {
 }
 
 
-def price_likelihood(frame, position, train, valid, candidates, column, bandwidth):
+def price_likelihood(frame, position, train, valid, candidates, column, bandwidth, n_neighbors=100, scale=1.3, floor=.03):
     """Estimate relative price compatibility for each candidate using fold training rows."""
     values = frame[column].to_numpy()
     usable = np.isfinite(values) & (values > 0)
@@ -35,14 +35,14 @@ def price_likelihood(frame, position, train, valid, candidates, column, bandwidt
     likelihood = np.ones(candidates.shape)
     for j in range(candidates.shape[1]):
         rating = candidates[observed, j, None]
-        distance, neighbor_index = tree.query(coordinates(rows, rating[:, 0]), k=100)
+        distance, neighbor_index = tree.query(coordinates(rows, rating[:, 0]), k=n_neighbors)
         neighbors = train[neighbor_index]
         slope = np.where(rating >= 72, .24, .14)
         adjusted = np.log(values[neighbors]) + (rating - target[neighbors]) * slope
-        weight = np.exp(-.5 * (distance / 1.3) ** 2)
+        weight = np.exp(-.5 * (distance / scale) ** 2)
         weight /= np.maximum(weight.sum(axis=1, keepdims=True), 1e-60)
         error = (np.log(values[rows, None]) - adjusted) / bandwidth
-        likelihood[observed, j] = .03 + (weight * np.exp(-.5 * error**2)).sum(axis=1)
+        likelihood[observed, j] = floor + (weight * np.exp(-.5 * error**2)).sum(axis=1)
     return likelihood
 
 
