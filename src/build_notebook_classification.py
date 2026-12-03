@@ -95,7 +95,7 @@ cells.append(md(
 cells.append(md(
     "## Aim\n"
     "\n"
-    "Build one from-scratch classifier that outputs the probability that a URL is phishing, choose every setting with local cross-validation only, and write a Kaggle submission that this notebook reproduces byte for byte. The course versions of KNN, C4.5, Logistic Regression, and Naive Bayes are built on the same split and compared with scikit-learn. Following the assistants' answer, the Kaggle model is one of KNN, DTL, Logistic Regression, or Naive Bayes from scratch, with no ensemble and no helper model whose output feeds it."
+    "Build one from-scratch classifier that outputs the probability that a URL is phishing, choose every setting with local cross-validation only, and write a Kaggle submission that this notebook reproduces byte for byte. The course versions of KNN, C4.5, Logistic Regression, and Naive Bayes are built on the same split and compared with scikit-learn. Following the assistants' answer, the Kaggle model is one of KNN, DTL, Logistic Regression, or Naive Bayes from scratch, with no ensemble and no second model that corrects or calibrates its prediction."
 ))
 
 # [cls 7]
@@ -133,7 +133,7 @@ cells.append(md(
 cells.append(md(
     "## Approach\n"
     "\n"
-    "Four from-scratch classifiers are compared on one stratified 80/20 split: KNN, C4.5, Logistic Regression (L1, L2, Elastic Net), and Naive Bayes. Following the assistants' answer (`docs/CONSTRAINT.md`, Q-16), the Kaggle submission comes from one of these models alone, with no ensemble and no helper model whose output feeds it. Round 7 chose a KNN, starting from a classmate's hint (k = 91, similarity to the power 8), and tuned it by cross-validation:\n"
+    "Four from-scratch classifiers are compared on one stratified 80/20 split: KNN, C4.5, Logistic Regression (L1, L2, Elastic Net), and Naive Bayes. Following the assistants' answer (`docs/CONSTRAINT.md`, Q-16), the Kaggle submission comes from one of these models alone, with no ensemble and no second model that corrects or calibrates its prediction. Round 7 chose a KNN, starting from a classmate's hint (k = 91, similarity to the power 8), and tuned it by cross-validation:\n"
     "\n"
     "1. Preprocessing on the training rows: sentinel -1 to NaN, log1p of the skewed counts, median imputation, z-score, and 0/1 missing indicators.\n"
     "2. Feature weights $\\theta_d$ learned by diagonal Neighbourhood Components Analysis (NCA) on the training rows, inside the KNN.\n"
@@ -808,7 +808,7 @@ cells.append(md(
 cells.append(md(
     "### Missing Values\n"
     "\n"
-    "The -1 sentinel in `usia_domain` and `durasi_registrasi_domain` is converted to NaN. Every column with NaN gets a 0/1 indicator, and the value itself is filled with the training median. Rounds 3 and 4 filled it with a least-squares regression per missingness pattern instead (the pattern submodel of Mercaldo and Blume, Biostatistics 2020). Round 7 rebuilt the classification side with the median, the safest reading of the assistants' answer on helper models at that time (`docs/CONSTRAINT.md`, Q-16), and the logged runs below show what that costs. C4.5 and Naive Bayes keep NaN instead, since both handle it natively."
+    "The -1 sentinel in `usia_domain` and `durasi_registrasi_domain` is converted to NaN. Every column with NaN gets a 0/1 indicator, and the value itself is filled with the training median. Rounds 3 and 4 filled it with a least-squares regression per missingness pattern instead (the pattern submodel of Mercaldo and Blume, Biostatistics 2020). Round 7 rebuilt the classification side with the median, the safest reading while the answer on helper models was still open (an assistant later allowed from-scratch estimators of a missing feature that never see the target, `docs/CONSTRAINT.md`, Q-16), and the logged runs below show what the median costs. C4.5 and Naive Bayes keep NaN instead, since both handle it natively."
 ))
 
 # [cls 54]
