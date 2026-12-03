@@ -1,5 +1,6 @@
 """Round 7 (2026-12-03): Kaggle models after the assistant's answer (CONSTRAINT Q-16): only KNN, DTL, Logistic
-Regression, Naive Bayes, or Linear Regression from scratch, and no helper model whose output feeds the final model.
+Regression, Naive Bayes, or Linear Regression from scratch; this round first read the answer on helper models in the safest way
+(no model whose output feeds the final model), which the user and a later answer relaxed for feature estimators.
 
 cls: KNN with similarity^power votes (a classmate's hint: k = 91, power 8), swept over k, power, distance and
      feature weights on the 15 cached round 5 folds with median imputation (data/cache_r5/cls_zm_*, preprocessing

@@ -151,7 +151,7 @@ cells.append(md(
     "    integers cut to <= potensi + 1 (and >= potensi - 1 from age 29) -> clip to [47, 91]\n"
     "```\n"
     "\n"
-    "This is the round 5b submission. Rounds 5g and 6 multiplied it by price likelihoods from a separate price model, which the course assistants ruled out; the user ruled the imputation regressions and the position classifier allowed (`docs/CONSTRAINT.md`, Q-16). Every statistic comes from the training rows only, and inside each training fold during cross-validation. Settings come from repeated 5-fold cross-validation (3 repeats, 15 folds), and a change is kept only when its paired gain over the same 15 folds is larger than two standard errors. The full log is in `output/experiments/regression_log.md`."
+    "This is the round 5b submission. Rounds 5g and 6 multiplied it by price likelihoods from a separate price model, which the course assistants ruled out (a market-value estimator may not calibrate the rating); an assistant confirmed that a from-scratch position classifier whose probabilities feed the regression is allowed, and the imputation regressions follow the same reasoning (`docs/CONSTRAINT.md`, Q-16). Every statistic comes from the training rows only, and inside each training fold during cross-validation. Settings come from repeated 5-fold cross-validation (3 repeats, 15 folds), and a change is kept only when its paired gain over the same 15 folds is larger than two standard errors. The full log is in `output/experiments/regression_log.md`."
 ))
 
 # [reg 10]
