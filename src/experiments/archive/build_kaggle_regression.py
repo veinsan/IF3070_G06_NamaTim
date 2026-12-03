@@ -876,4 +876,6 @@ cells.append(md(
 from notebook_followup import regression_followup
 
 cells += regression_followup()
+from notebook_followup import regression_price_tier_cells
+cells += regression_price_tier_cells()
 write_notebook(cells, OUT)
