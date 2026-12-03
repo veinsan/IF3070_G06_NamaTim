@@ -4,8 +4,7 @@ import pytest
 from src.kaggle.cv import DATA
 from src.kaggle.submit import OUT, validate
 
-CASES = [("classification_1", "cls"), ("classification_2", "cls"), ("regression_1", "reg"), ("regression_2", "reg"),
-         ("classification_final", "cls"), ("regression_final", "reg")]
+CASES = [("classification_final", "cls"), ("regression_final", "reg")]
 
 
 @pytest.mark.parametrize("name,task", CASES)

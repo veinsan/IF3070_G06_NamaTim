@@ -750,3 +750,41 @@ After the first plateau (22 runs in a row without a gain above 2 SE after `r6_re
 | `archive/classification_final_7block.csv` (sha256 `d6d77874...`, 04:40 WIB, ref 59272091) | seven blocks (no group block) | 0.993250 | 0.99267 |
 
 By CV the last file is the best (+0.000072 over the seven-block file, each of the two steps above 2 SE), and it stays the final submission. Its public score is 0.00009 lower than the seven-block file's, the opposite direction of CV but far inside the public noise (about ±0.003 on 30% of the test rows, roughly 1,000 rows); the public score was recorded and not used for the choice. The public target 0.99304 (another team) stays 0.00037 above our best public score (0.99267) and was not reached. Kaggle reported "2 submissions remaining today" after the third upload of 2026-12-02 (UTC), so the effective limit of these competitions is 5 per day, not 10; on 2026-12-03 (UTC) two classification uploads were used.
+
+
+## Round 7 (2026-12-03, afternoon): KNN after the assistants' answer
+
+The assistants answered on 2026-12-03 (`docs/CONSTRAINT.md`, Q-16): the Kaggle models may only be KNN, DTL, Logistic Regression, Naive Bayes, or Linear Regression from scratch, SVM is not allowed, and a separate model whose output feeds another model is forbidden. Every round 5 and 6 SVM (and the round 4 pipelines with per-pattern regression imputation) is therefore withdrawn, and the SVM code is deleted. Round 7 started from a classmate's hint (KNN, k = 91, votes weighted by similarity^8, rank 4 on the leaderboard).
+
+Harness `src/kaggle/exp7.py` (`python -m src.kaggle.exp7 cls grid|fine`): the 15 cached folds of `data/cache_r5/cls_zm_*` (log1p, median imputation, z-score, NaN indicators, 91 columns, preprocessing fitted on each training fold). Diagonal NCA (3,000-row subsample, 100 iterations) is learned once per fold on its training rows; every setting reuses the sorted neighbour lists, so all are scored on the same splits. Vote weight `s^q` with `s = 1/(1+d)` (Minkowski) or `max(cos, 0)` (cosine). Per-fold AUCs: `output/experiments/r7_knn_grid.json` (729 settings) and `r7_knn_fine.json` (192 settings).
+
+| Run (logged in `classification_results.jsonl`) | Setting | CV AUC | Paired vs final |
+| --- | --- | --- | --- |
+| `r7_knn_start` | classmate's start: k 91, q 8, Euclidean, no feature weights | 0.98084 | final +0.00954 +/- 0.00097, 15/15 folds |
+| `r7_knn_nca_l2` | + NCA weights | 0.98801 | |
+| `r7_knn_nca_cos` | NCA weights, cosine | 0.98820 | |
+| `r7_knn_nca_l1` = `r7_knn_final` | NCA weights, Manhattan, k 91, q 8 | **0.99037** (std 0.00148) | |
+| `r5_knn_k15_nca` | round 5 KNN (k 15, 1/d votes, NCA, Euclidean) | 0.98471 | final +0.00567 +/- 0.00072, 15/15 |
+| `r4_pb_med` | Logistic Regression, round 4 map, median imputation | 0.99037 | +0.00000 +/- 0.00058, 7/15 (tie) |
+| `r4_pb_en` | same with per-pattern regression imputation (withdrawn) | 0.99056 | -0.00018 +/- 0.00058 |
+| `c45_cf0.5_leaf5` | C4.5 | 0.96943 | |
+| `nb_bins10` | Naive Bayes, 10 bins | 0.94760 | |
+
+Grid findings: power 8 is the best power for every distance (q 0 = plain majority vote is far worse, q 12 and above too sharp); Manhattan beats Euclidean and cosine by about 0.002 on NCA weights; NCA weights add 0.007 over unweighted features. The fine sweep around the optimum (Manhattan, k 41 to 121, q 5 to 10, NCA exponent 0.5 to 1.25) is flat: 25 settings between 0.99029 and 0.99040, so the classmate's k 91 and q 8 stay and only the metric changed. Fold 0 of the live `FinalKNN` reproduces the cached AUC exactly (0.988442).
+
+Final choice: `FinalKNN` (`src/kaggle/final_cls.py`). It ties with Logistic Regression on the median map; KNN is kept because it is the directed method and the local models of rounds 5 and 6 transferred better from CV to the public split (round 4 Logistic Regression: CV 0.99056, public 0.98805).
+
+| File | Model | CV AUC | Public AUC |
+| --- | --- | --- | --- |
+| `classification_final.csv` (sha256 `eaeb9efe...`, uploaded 2026-12-03 16:46 WIB, ref 59296558) | `FinalKNN`: k 91, similarity^8 votes, NCA weights, Manhattan, median imputation | 0.99037 | 0.99110 |
+
+The public score is 0.0007 above CV, inside the public noise (about +/- 0.003), so CV and public agree.
+
+Informational uploads after the final (the user asked to use the remaining uploads; the final stays `FinalKNN`, because a switch would need another notebook run before the freeze):
+
+| Kaggle ref | Model | CV AUC | Public AUC |
+| --- | --- | --- | --- |
+| 59298616 | Logistic Regression L2 on the round 4 map, median imputation (`r4_pb_med`) | 0.99037 | 0.98842 |
+| 59298624 | classmate's start: KNN k 91, similarity^8, Euclidean, no feature weights (`r7_knn_start`) | 0.98084 | 0.97860 |
+
+Public confirms the CV order: the tuning (NCA weights, Manhattan) gains +0.0125 public over the classmate's start (+0.0095 in CV), and at equal CV the KNN generalizes better than Logistic Regression (0.99110 against 0.98842), as the local models of rounds 5 and 6 did.
