@@ -6,8 +6,6 @@ Test features are only read to measure train/test shift; nothing is fitted on th
 from pathlib import Path
 
 import matplotlib
-
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -155,6 +153,8 @@ def regression(lines):
 
 
 if __name__ == "__main__":
+    # file output only; set here and not at import, so a notebook that imports ks_stat keeps its inline plots
+    matplotlib.use("Agg")
     OUT.mkdir(parents=True, exist_ok=True)
     lines = []
     classification(lines)

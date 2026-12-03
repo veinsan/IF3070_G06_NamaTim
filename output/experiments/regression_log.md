@@ -577,3 +577,81 @@ Idea and code by the user (`src/kaggle/audit_reg_market.py`, `submit_reg_market.
 - CV (same 15 folds, `python -m src.kaggle.audit_reg_market`): **0.30461**, 15 of 15 folds better than `r5_final_regression_1` (0.35770). About 15 constants were chosen by the user on these same folds, so the number is optimistic.
 - The neighbour search uses SciPy's `cKDTree` (user decision 2026-11-29: SciPy counts as a mathematics library under the spec). A NumPy brute-force search was tried and reverted; it gave 0.30470 because of tie-breaking at the 100th neighbour.
 - Public leaderboard (`output/submissions/regression_market_experimental.csv`, uploaded by the user): **0.29583**, sha256 `053d7985…`. The notebook and `python -m src.kaggle.submit_reg_market` reproduce it byte for byte with one BLAS thread (`threadpool_limits(1)`); with several threads the predictions move by up to 0.0036.
+
+## 2026-12-02 — market valuation with uncertain observed age and potential
+
+The submitted market-neighbour model scored 0.29583 publicly. The new public target is RMSE below 0.28564. On seed 0, tightening the neighbourhood reduced mean fold RMSE from 0.30469 to 0.29787. A smooth curve used to align neighbouring prices and an interval-loss latent regression did not improve that result.
+
+The selected change replaces the market-value likelihood with a regularized log-price model conditional on candidate rating, position, age and potential gap. Nine age/potential combinations per player capture uncertainty of +/-1. An iterative fit weights the combinations by the observed market price. The output combines this likelihood (power 1.5) with the previous latent prior, potential support and release-clause likelihood. Nonpositive or missing market values contribute a factor of one. All price fits and clause neighbours use fold training players only.
+
+| Mean fold RMSE | Seed 0 (selection) | Seed 1 (configuration fixed) | Seed 2 (configuration fixed) | All folds |
+|---|---:|---:|---:|---:|
+| Submitted reference | 0.30469 | 0.30405 | 0.30508 | 0.30461 |
+| Uncertain age and potential | 0.27519 | 0.27421 | 0.27402 | **0.27448** |
+
+Improved on 15/15 paired folds. Pooled RMSE among 10,951 players with positive prices fell from 0.27321 to 0.23268. The remaining 1,932 players scored 0.44284 in both models. All three seeds resplit the same dataset. Public score for the candidate is unverified.
+
+Replay the paired comparison with `python -m src.kaggle.submit_reg_tiers` and fit the final CSV with `python -m src.kaggle.submit_reg_tiers --export`. The experiment notebook also contains the standalone export in section 12. The CSV is `output/submissions/regression_market_tiers.csv`.
+
+## Round 6 (2026-12-03): uncertainty-aware prior, position mixture, league- and wage-matched release clause, tier ridge
+
+Same 15 folds; a change counts only when its paired gain over the 15 folds is larger than two standard errors, measured against the reference of its time. Reference at the start: the uploaded tiers model (`submit_reg_tiers.predict`, CV 0.27448, public 0.27988). Code: `src/kaggle/exp6_reg.py` caches the components of every fold (candidates, latent prior, clause likelihood, tier likelihood; `output/eda/oof_r6_reg.npz`), so a new factor only costs its own computation; `src/kaggle/final_reg.py` (`FinalRegressor`: fit, predict, save, load) is the final model, used by `python -m src.kaggle.submit_final reg` and the final notebook. `FinalRegressor` reproduces the cached fold 0 RMSE exactly (0.279318).
+
+### R6 analysis
+
+- The latent Linear Regression is at its noise floor: per-position OLS on the raw attributes is worse everywhere, and its residual (0.36 for outfield players) matches a Gaussian latent spread of about 0.21 plus the rounding of the true rating.
+- The latent residual is much larger where an informative column is missing: no market value 0.435 (against 0.349), no league level 0.600, goalkeeper without `kiper_posisi` 0.711, no position 0.495. The prior used one spread for all of them.
+- From age 31 `potensi - target` is -1, 0, or +1 with shares 0.31 / 0.37 / 0.31: a uniform jitter of one step (this is what the `potensi` support assumes).
+- Price residual at the true rating (best of the nine age / potential combinations): median |r| 0.0076, 99% below 0.10; the largest spread is at age 34 and over. Wider price noise for old players was worse (below).
+- Error before round 6 by segment: players without a position but with a market value had RMSE 0.450 against 0.218 with a known position, because the price model priced them in a mixed group "?".
+
+### R6 runs that passed (each paired against the reference of its time)
+
+| Step | Run | Change | CV | gain ± 2 SE | folds better |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `r6_sigma_rows_a0.3` | latent spread 30% wider without a market value | 0.27367 | +0.00081 ± 0.00030 | 15/15 |
+| 2 | `r6_pos_mix_drop0.0` | rows without a position: tier likelihood mixed over the four price groups by P(group \| attributes) (from-scratch softmax regression, accuracy 0.93) | 0.26869 | +0.00498 ± 0.00105 | 15/15 |
+| 3 | `r6_sigma_base_s00.235_sgk0.32_sna0.36_a0.25` | spreads re-tuned next to the price likelihood: outfield 0.235, goalkeeper 0.32, no position 0.36, x1.25 without a market value (grid of 16) | 0.26756 | +0.00113 ± 0.00038 | 15/15 |
+| 4 | `r6_clause_league_league4.0_bw0.045` | release-clause neighbours share the league level; bandwidth 0.18 -> 0.04 | 0.26666 | +0.00088 ± 0.00025 | 15/15 |
+| 5 | `r6_clause_wage_ws12.0` | neighbours also match the log wage (x10). Interpretation (the data has no club column): league and wage level point to the club, and players of one club share its clause / value ratio | 0.26612 | +0.00056 ± 0.00024 | 13/15 |
+| 6 | `r6_powers_cn0.5` | clause likelihood power 0.3 -> 0.5 without a market value | 0.26587 | +0.00025 ± 0.00013 | 13/15 |
+| 7 | `r6_tiers_kw_ridge0.2` | tier price model ridge 0.45 -> 0.2 | 0.26190 | +0.00398 ± 0.00073 | 15/15 |
+| 8 | `r6_tiers_kw_ridge0.1` | ridge 0.1 (paired vs ridge 0.2: better in every fold) | 0.26031 | +0.00556 ± 0.00067 vs step 6 | 15/15 |
+| 9 | `r6_tiers_kw_ridge0.05` | ridge 0.05 (vs ridge 0.1: +0.00032 ± 0.00028, 11/15); ridge 0.02 gives the same 0.25999 | 0.25999 | +0.00588 ± 0.00071 vs step 6 | 15/15 |
+| 10 | `r6_tiers_kw_fl0.007` | floor of the market-value likelihood 0.014 -> 0.007 | 0.25945 | +0.00028 ± 0.00020 | 12/15 |
+
+The `tiers_kw` runs before 06:00 kept the clause power 0.3 of step 5 for rows without a market value instead of the 0.5 of step 6, so steps 7 to 9 understate the model with both changes; the cached reference with ridge 0.05 and power 0.5 is 0.25973 (`python -m src.kaggle.exp6_reg cache`), and step 10 is paired against it.
+
+### R6 runs that did not pass
+
+| Run | Idea | gain ± 2 SE |
+| --- | --- | --- |
+| `r6_age_uniform`, `r6_age_wide`, `r6_tiers_kw_a00.1`, `a00.15` | age-offset prior of the tier model uniform / wider / narrower than (0.2, 0.6, 0.2) | -0.0010, -0.0004, -0.0020, -0.0005 |
+| `r6_clause_tiers` | tier log-price model on the release clause for rows without a market value | -0.0011 |
+| `r6_old_sigma_*` | wider price noise from age 32 / 34 | -0.0006 to -0.0031 |
+| `r6_fine_groups_scheme1.0` / `2.0` | 12 price groups / wide-mid-striker split | -0.0028 / +0.00001 |
+| `r6_powers_tp1.25` / `tp1.75`, `cv0.0` / `cv0.3`, `cn1.0`, `cn0.7` | other likelihood powers | none above 2 SE |
+| `r6_support_*` | `potensi` support age 28 / 30, eps 0.03 / 0.12 | all worse or equal |
+| `r6_group_sigma_*` | own latent spread per outfield price group | all worse |
+| `r6_wage_*` | wage likelihood (neighbours by league) | -0.00014 to -0.00045 |
+| `r6_clause_cfg_*` | 40 / 200 neighbours, floor 0.01, distance scale 2 | +0.00001 / +0.00001 / -0.00012 / -0.00029 |
+| `r6_sigma_base_*_a0.4` / `a0.55` | wider spread without a market value on the step 6 model | +0.00003 / -0.00009 |
+| `r6_clause_softpos` | soft position coordinates in the clause search for rows without a position | +0.00007 ± 0.00008 |
+| `r6_gk_price_sigma_*` | own final price noise for goalkeepers (x1.4 / x0.75), final noise 0.03 | -0.00023 / -0.00012 / -0.00010 |
+| `r6_tiers_kw_ridge0.05_ra1.0` / `rg1.0` | full rating x age / rating x potential-gap tables in the price model | -0.0048 / -0.0030 vs ridge 0.05 |
+| `r6_tiers_kw_ridge0.05_fs0.03` / `fs0.04` | final price noise 0.03 / 0.04 with ridge 0.05 | +0.00022 ± 0.00031 / worse |
+| `r6_powers_tp1.75` / `tp1.25` | market-value likelihood power on the ridge 0.05 model | -0.00046 / -0.00103 |
+| `r6_tiers_kw_a00.25` / `a00.15` | age-offset prior on the ridge 0.05 model | -0.00026 / -0.00087 |
+| `r6_powers_cn0.4` / `cn0.65` / `cv0.25`, `r6_sigma_base_s00.26_...` | clause powers, 10% wider latent spreads on the final reference | -0.00005 to -0.00056 |
+| `r6_wage_noprice_wp0.3` / `wp0.7` | wage likelihood only for players with neither a market value nor a release clause | -0.00002 / -0.00007 |
+| `r6_prior_tail_w0.1_k3.0` / `w0.05_k4.0` / `w0.2_k2.0` | heavier-tailed latent prior: (1 - w) N(sigma) + w N(k sigma) | -0.0055 / -0.0046 / -0.0035 |
+
+### Round 6 plateau and final choice (regression)
+
+After step 10, thirteen runs in a row give no paired gain above 2 SE (the last eight rows above, the two wage runs, and the three heavy-tailed priors). Regression is at its plateau and the search stops.
+
+| File | Model | CV RMSE |
+| --- | --- | --- |
+| `regression_final.csv` | `FinalRegressor` (`src/kaggle/final_reg.py`): round 4 Linear Regression latent rating; prior over seven integers with spreads 0.235 / 0.32 / 0.36 (outfield / goalkeeper / no position), x1.25 without a market value, cut by the `potensi` support; x release-clause likelihood (100 neighbours matched by age, rating, potential gap, position, league x4, log wage x10; bandwidth 0.04; power 0.15, or 0.5 without a market value); x market-value tier likelihood^1.5 (ridge 0.05, floor 0.007, mixed over position groups where the position is missing) | **0.25945** (from 0.27448 at the start of the round: -0.0150) |
+
+Public leaderboard: the step 3 file (CV 0.26756) scored 0.27214 (previous 0.27988). The public score of the final file is recorded in `output/submissions/submitted.json`.

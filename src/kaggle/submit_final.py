@@ -1,0 +1,41 @@
+"""Write the final submissions with the same classes the final notebooks use (round 6).
+
+    python -m src.kaggle.submit_final cls|reg
+
+The classification fit runs with 2 BLAS threads and the regression with 1, as in the notebooks, so the files are
+byte-identical between this script and a notebook run. The sha256 of every uploaded file is kept in
+output/submissions/submitted.json.
+"""
+import json
+import sys
+
+import pandas as pd
+from threadpoolctl import threadpool_limits
+
+from src.kaggle.cv import ROOT
+from src.kaggle.final_cls import FinalSVM
+from src.kaggle.final_reg import FinalRegressor
+from src.kaggle.submit import read, validate, write
+
+NAMES = {"cls": "classification_final", "reg": "regression_final"}
+REGISTRY = ROOT / "output" / "submissions" / "submitted.json"
+
+
+def predictions(task, train, y, test):
+    if task == "cls":
+        with threadpool_limits(limits=2):
+            return FinalSVM().fit(train, y).predict_proba(test)[:, 1]
+    return FinalRegressor().fit(train, y).predict(test)
+
+
+def main(task):
+    train, y, test, sample = read(task)
+    path, digest = write(NAMES[task], task, predictions(task, train, y, test), test, sample)
+    saved = pd.read_csv(path, dtype={"id": str})
+    validate(saved, sample, task)
+    known = json.loads(REGISTRY.read_text(encoding="utf-8")) if REGISTRY.exists() else {}
+    print(path, len(saved), digest, "| uploaded:", known.get(path.name, {}).get("sha256") == digest)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])
