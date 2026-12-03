@@ -655,3 +655,48 @@ After step 10, thirteen runs in a row give no paired gain above 2 SE (the last e
 | `regression_final.csv` | `FinalRegressor` (`src/kaggle/final_reg.py`): round 4 Linear Regression latent rating; prior over seven integers with spreads 0.235 / 0.32 / 0.36 (outfield / goalkeeper / no position), x1.25 without a market value, cut by the `potensi` support; x release-clause likelihood (100 neighbours matched by age, rating, potential gap, position, league x4, log wage x10; bandwidth 0.04; power 0.15, or 0.5 without a market value); x market-value tier likelihood^1.5 (ridge 0.05, floor 0.007, mixed over position groups where the position is missing) | **0.25945** (from 0.27448 at the start of the round: -0.0150) |
 
 Public leaderboard: the step 3 file (CV 0.26756) scored 0.27214 (previous 0.27988). The public score of the final file is recorded in `output/submissions/submitted.json`.
+
+## Round 7 (2026-12-03): no helper models (assistant's answer, CONSTRAINT Q-16)
+
+The course assistants answered that a Kaggle model may only be KNN, DTL, Logistic Regression, Naive Bayes, or Linear Regression from scratch, and that a separate model whose output feeds another model (residual correction, a market-value estimator used to calibrate the rating) is not allowed. The round 6 `FinalRegressor` breaks that rule four times: the market-value tier regression, the release-clause neighbour likelihood, the softmax position classifier (position mixture), and the per-pattern least squares imputation of the money and goalkeeper columns. Round 7 removes all of them, and also the rounded-mean posterior and the `potensi` support layer built on top of the latent regression, and submits one Linear Regression (`FinalLinReg`, `src/kaggle/final_reg.py`).
+
+Pipeline: the round 4 feature map `TK4` (position group x skill attributes, money x age / level / potential, thermometer codes on the key columns, varying coefficients with four score-test pairs, standardized), median imputation with missing indicators, zero money as missing, a missing position as its own level except the fixed goalkeeper rule (mean `kiper_*` > 40 -> Kiper, nothing fitted), and Linear Regression with gradient descent (Nesterov), L1 alpha 2e-4, prediction clipped to 47..91.
+
+The first clean run lost most of the round 4 accuracy, because the imputation models had carried it: with linear imputation and the position classifier round 2 had 0.42266, with linear imputation alone 0.49169, with the median 0.572. The loss can only be won back inside the one regression, so round 7 screened interaction columns on the five folds of the first repeat (paired against the same folds of `r7_lr_clean`, `RegPrep(money_cross_x=...)` added to `src/kaggle/prep.py`):
+
+| Run | Change | CV RMSE | Paired vs `r7_lr_clean` (seed-0 folds) |
+| --- | --- | --- | --- |
+| `r7_lr_clean` | median imputation, GK rule, no helper models (15 folds) | 0.55529 (std 0.0180) | reference (seed-0 folds 0.55571) |
+| `r7_s0_cross` | indicator of a missing money column x every column built from the other money columns | 0.54562 (5 folds) | -0.0101 +/- 0.0056, 5/5 |
+| `r7_s0_nanall` | indicator x every column built from a column with NaN (money, `kiper_*`, size, pace): a goalkeeper-specific offset where a `kiper_*` value is the outfield median | 0.52757 (5 folds) | -0.0281 +/- 0.0021, 5/5 |
+| `r7_s0_cross_nanall` | both | 0.51988 (5 folds) | -0.0358 +/- 0.0046, 5/5 |
+| `r7_s0_cross_nanall_thr` | both, plus the thermometer bits of the filled value (identical folds: those copies duplicate the indicator) | 0.51988 (5 folds) | -0.0358 +/- 0.0046, 5/5 |
+| final (`FinalLinReg`) | `r7_s0_cross_nanall_thr`, live 15-fold CV in the notebook | 0.51931 (std 0.0211, train 0.46008; vs round 4 +0.1425 +/- 0.0101, 0 of 15 folds better) | |
+
+References on the same 15 folds: round 4 Linear Regression with the helper imputations 0.37678, round 5 submission 0.35770, round 6 `FinalRegressor` 0.25945 (all no longer allowed); KNN regression k=10 with correlation weights 1.20005 and the CART regression tree (depth 10, leaf 10) 1.03856 (round 5, from scratch), so Linear Regression stays the model.
+
+Public leaderboard (30% of test, recorded only): `r7_lr_clean` 0.51555 (ref 59296466), final 0.46962 (ref 59296948); round 6 0.26354 is no longer a valid model. The rule change costs about 0.21 RMSE on public. Stopped at 17:05 WIB by the time box (the position of the 566 players without one is the largest remaining loss: the classifier that guessed it was worth about 0.07 and has no in-model substitute yet).
+
+### Round 7 restoration (user ruling, 17:45 WIB): round 5b is the final regression
+
+The user ruled that the per-pattern imputation regressions, the softmax position classifier, the rounded-mean output, and the `potensi` support are allowed; only the price / market-value likelihood models of rounds 5g and 6 stay forbidden (CONSTRAINT Q-16). The final regression is therefore the round 5b submission again: `FinalLinReg` (`src/kaggle/final_reg.py`) = `RegPrep(TK4)` (identical to the round 5 `REG_PREP`; the three extra keys there are defaults) + `LinearRegressionGD(l1 2e-4, n_iter 60000, tol 1e-9)` + E[round(f)] with sigma 0.21 (0.26 for goalkeepers and a missing position) and the `potensi` support (age 29, eps 0.06), clipped to 47..91.
+
+| File | CV RMSE (15 folds) | Public | Kaggle ref | sha256 |
+| --- | --- | --- | --- | --- |
+| `regression_final.csv` (round 5b, `r5_final_regression_1`) | 0.35770 | 0.35256 | 59080264 (2026-11-29) | `9f4aabc5...` |
+| round 7 in-model slopes (`r7_s0_cross_nanall`) | 0.51931 | 0.46962 | 59296948 | `5c0819cb...` |
+| round 7 median only (`r7_lr_clean`) | 0.55529 | 0.51555 | 59296466 | `15f3f033...` |
+
+The file is reproduced byte for byte with the library's default BLAS thread count (the round 5 `submit.py` set no limit; the 1- and 2-thread checks were stopped before they finished). `submit_final.py reg` and the notebook therefore fit it without a thread limit, and `submitted.json` records `blas_threads: null`.
+
+Notebook re-run 18:01-18:48 WIB (nbconvert, 146 cells, 0 errors): the live 15-fold CV reproduces the logged run exactly (0.35770, std 0.0067; paired vs `r4_k4_l1_2e-4` -0.0191 +/- 0.0010 and vs `r7_lr_clean` -0.1976 +/- 0.0076, 15 of 15 folds), and the written file is identical to the uploaded one (sha256 `9f4aabc5...`). Information-only variants on the same fit were prepared but not uploaded (the upload was blocked by the agent's permission check): round 6 spreads 0.235 / 0.32 / 0.36 with x1.25 without a market value, sigma x1.3 without a market value, and no `potensi` support.
+
+Informational uploads after the restoration (the user asked to use the remaining uploads; none has a CV score, so none can replace the CV-chosen, notebook-reproduced final 59080264):
+
+| Kaggle ref | Variant of the round 5b model | Public RMSE |
+| --- | --- | --- |
+| 59300756 | rounding spreads 0.235 / 0.32 / 0.36, x1.25 without a market value (the non-price prior of round 6) | 0.35351 |
+| 59300759 | rounding sigma x1.3 for rows without a market value | 0.35196 |
+| 59300768 | without the `potensi` support | 0.35738 |
+
+The `potensi` support is confirmed on public (0.35256 with it, 0.35738 without); the two spread variants move the public score by less than 0.001, inside its noise.

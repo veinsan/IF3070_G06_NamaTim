@@ -1,38 +1,71 @@
 {
   "regression_final.csv": {
-    "sha256": "c6aca9c1eb7c5fffb1205d93df9c99e57c78f9b8d7bfe715c4e044e9bdb0d2fd",
-    "date": "2026-12-03 06:48 WIB",
-    "kaggle_ref": 59275173,
-    "cv": 0.25945,
-    "public": 0.26354,
-    "model": "FinalRegressor (src/kaggle/final_reg.py), round 6 steps 1 to 10",
+    "sha256": "9f4aabc5f27e0a666ecf16f31be810207e03a14e335331f18cd5265c1b6c6137",
+    "date": "2026-11-29 09:22 WIB",
+    "kaggle_ref": 59080264,
+    "cv": 0.3577,
+    "public": 0.35256,
+    "blas_threads": null,
+    "model": "FinalLinReg (src/kaggle/final_reg.py), round 5b restored as final on 2026-12-03 (user ruling, CONSTRAINT Q-16): Linear Regression GD + L1 2e-4 on the round 4 map with pattern imputation and the softmax position classifier, rounded mean (sigma 0.21, 0.26 for goalkeepers and a missing position) with the potensi support; reproduced byte for byte with the default thread count",
     "previous": {
-      "sha256": "3109561927a00b5a0f6fc931325612a6293dc713f48d95b8312fb479db385197",
-      "kaggle_ref": 59271500,
-      "cv": 0.26756,
-      "public": 0.27214
+      "sha256": "5c0819cb558f6538fca907e86f39311456a830a4f1e8e481aeaf4d7354171e77",
+      "date": "2026-12-03 17:00 WIB",
+      "kaggle_ref": 59296948,
+      "cv": 0.51931,
+      "public": 0.46962,
+      "model": "FinalLinReg (src/kaggle/final_reg.py), round 7: Linear Regression GD + L1 2e-4 on the round 4 feature map, median imputation with in-model missing-value slopes (money_nan_x all, nan_x_thr, money_cross_x), no helper models (CONSTRAINT Q-16); cv = live 15-fold run of the notebook (seed-0 screen 0.51988)",
+      "previous": {
+        "sha256": "c6aca9c1eb7c5fffb1205d93df9c99e57c78f9b8d7bfe715c4e044e9bdb0d2fd",
+        "date": "2026-12-03 06:48 WIB",
+        "kaggle_ref": 59275173,
+        "cv": 0.25945,
+        "public": 0.26354,
+        "model": "FinalRegressor (src/kaggle/final_reg.py), round 6 steps 1 to 10",
+        "previous": {
+          "sha256": "3109561927a00b5a0f6fc931325612a6293dc713f48d95b8312fb479db385197",
+          "kaggle_ref": 59271500,
+          "cv": 0.26756,
+          "public": 0.27214
+        }
+      }
+    },
+    "intermediate": {
+      "sha256": "15f3f033d1707f1244c5a8d628298ac8a38b4d1372f504093d6193dff12edbc6",
+      "kaggle_ref": 59296466,
+      "cv": 0.55529,
+      "public": 0.51555,
+      "model": "round 7 first valid file: median imputation without the in-model slopes (r7_lr_clean)"
     }
   },
   "classification_final.csv": {
-    "sha256": "a5f06971fd9741b56c08093c38d21a13f873017d7011ab1fc705f007dfc9a250",
-    "date": "2026-12-03 11:16 WIB",
-    "kaggle_ref": 59285212,
-    "cv": 0.99332,
-    "public": 0.99258,
-    "model": "FinalSVM (src/kaggle/final_cls.py), eight-block kernel, round 6 (NCA-Laplacian weight 450, indeks_google group block, index copy x 0.5 in the linear block)",
-    "previous": {
-      "sha256": "d6d7787435b0fa9e385486307afc86adb7c0f67bca4cb52643abcbae4945dee1",
-      "kaggle_ref": 59272091,
-      "cv": 0.99325,
-      "public": 0.99267,
-      "model": "seven-block kernel (archive/classification_final_7block.csv)"
-    },
-    "intermediate": {
-      "sha256": "48f19bbd2a56993d32632b770a8b0d9f6639ac000dc813f5e0bffa3be28d92dd",
-      "kaggle_ref": 59284388,
-      "cv": 0.993301,
-      "public": 0.99259,
-      "model": "eight-block kernel without the index-copy scale (archive/classification_final_8block.csv)"
+    "sha256": "eaeb9efedc0d958ede089c012bc19c0f5310d299354fdef77e4c572b7c96aabc",
+    "date": "2026-12-03 16:46 WIB",
+    "kaggle_ref": 59296558,
+    "cv": 0.99037,
+    "public": 0.9911,
+    "model": "FinalKNN (src/kaggle/final_cls.py), round 7: KNN k=91, similarity^8 votes, NCA feature weights, Manhattan distance, median imputation (no helper model, CONSTRAINT Q-16)",
+    "withdrawn": {
+      "reason": "SVM is not an allowed Kaggle model (assistant answer, CONSTRAINT Q-16)",
+      "sha256": "a5f06971fd9741b56c08093c38d21a13f873017d7011ab1fc705f007dfc9a250",
+      "date": "2026-12-03 11:16 WIB",
+      "kaggle_ref": 59285212,
+      "cv": 0.99332,
+      "public": 0.99258,
+      "model": "FinalSVM (src/kaggle/final_cls.py), eight-block kernel, round 6 (NCA-Laplacian weight 450, indeks_google group block, index copy x 0.5 in the linear block)",
+      "previous": {
+        "sha256": "d6d7787435b0fa9e385486307afc86adb7c0f67bca4cb52643abcbae4945dee1",
+        "kaggle_ref": 59272091,
+        "cv": 0.99325,
+        "public": 0.99267,
+        "model": "seven-block kernel (archive/classification_final_7block.csv)"
+      },
+      "intermediate": {
+        "sha256": "48f19bbd2a56993d32632b770a8b0d9f6639ac000dc813f5e0bffa3be28d92dd",
+        "kaggle_ref": 59284388,
+        "cv": 0.993301,
+        "public": 0.99259,
+        "model": "eight-block kernel without the index-copy scale (archive/classification_final_8block.csv)"
+      }
     }
   }
 }

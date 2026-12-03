@@ -1,10 +1,9 @@
-"""Write the final submissions with the same classes the final notebooks use (round 6).
+"""Write the final submissions with the same classes the final notebooks use (round 7).
 
     python -m src.kaggle.submit_final cls|reg
 
-The classification fit runs with 2 BLAS threads and the regression with 1, as in the notebooks, so the files are
-byte-identical between this script and a notebook run. The sha256 of every uploaded file is kept in
-output/submissions/submitted.json.
+The classification fit runs with 2 BLAS threads and the regression fit with the library default, as in the notebooks,
+so the files are byte-identical between this script and a notebook run. The sha256 of every uploaded file is kept in output/submissions/submitted.json.
 """
 import json
 import sys
@@ -13,8 +12,8 @@ import pandas as pd
 from threadpoolctl import threadpool_limits
 
 from src.kaggle.cv import ROOT
-from src.kaggle.final_cls import FinalSVM
-from src.kaggle.final_reg import FinalRegressor
+from src.kaggle.final_cls import FinalKNN
+from src.kaggle.final_reg import FinalLinReg
 from src.kaggle.submit import read, validate, write
 
 NAMES = {"cls": "classification_final", "reg": "regression_final"}
@@ -22,10 +21,12 @@ REGISTRY = ROOT / "output" / "submissions" / "submitted.json"
 
 
 def predictions(task, train, y, test):
-    if task == "cls":
-        with threadpool_limits(limits=2):
-            return FinalSVM().fit(train, y).predict_proba(test)[:, 1]
-    return FinalRegressor().fit(train, y).predict(test)
+    if task == "reg":
+        # the uploaded round 5b file was computed with the library's default thread count (blas_threads null in
+        # submitted.json); a 60,000-step gradient descent changes in its last bits with the thread split
+        return FinalLinReg().fit(train, y).predict(test)
+    with threadpool_limits(limits=2):
+        return FinalKNN().fit(train, y).predict_proba(test)[:, 1]
 
 
 def main(task):

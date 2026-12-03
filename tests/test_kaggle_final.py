@@ -13,31 +13,31 @@ def _data(task):
     return read(task)
 
 
-def test_final_svm_fits_predicts_and_round_trips(tmp_path):
-    from src.kaggle.final_cls import FinalSVM
+def test_final_knn_fits_predicts_and_round_trips(tmp_path):
+    from src.kaggle.final_cls import FinalKNN
     train, y, _, _ = _data("cls")
     rng = np.random.default_rng(0)
     idx = rng.permutation(len(y))
-    fit, query = idx[:700], idx[700:900]
-    model = FinalSVM(nca_sub=500, nca_iter=10).fit(train.iloc[fit], y[fit])
+    fit, query = idx[:1500], idx[1500:1800]
+    model = FinalKNN(nca_kw=dict(n_sub=500, n_iter=10)).fit(train.iloc[fit], y[fit])
     p = model.predict_proba(train.iloc[query])[:, 1]
-    assert p.shape == (200,) and np.all((p >= 0) & (p <= 1))
+    assert p.shape == (300,) and np.all((p >= 0) & (p <= 1))
     assert roc_auc_score(y[query], p) > 0.9
-    path = tmp_path / "svm.pkl"
+    path = tmp_path / "knn.pkl"
     model.save(path)
-    assert np.array_equal(FinalSVM.load(path).predict_proba(train.iloc[query]), model.predict_proba(train.iloc[query]))
+    assert np.array_equal(FinalKNN.load(path).predict_proba(train.iloc[query]), model.predict_proba(train.iloc[query]))
 
 
-def test_final_regressor_fits_predicts_and_round_trips(tmp_path):
-    from src.kaggle.final_reg import FinalRegressor
+def test_final_linreg_fits_predicts_and_round_trips(tmp_path):
+    from src.kaggle.final_reg import FinalLinReg
     train, y, _, _ = _data("reg")
     rng = np.random.default_rng(0)
     idx = rng.permutation(len(y))
     fit, query = idx[:2500], idx[2500:2800]
-    model = FinalRegressor(n_iter=3000).fit(train.iloc[fit], y[fit])
+    model = FinalLinReg(n_iter=3000).fit(train.iloc[fit], y[fit])
     pred = model.predict(train.iloc[query])
     assert pred.shape == (300,) and np.all((pred >= 47) & (pred <= 91))
-    assert np.sqrt(np.mean((pred - y[query]) ** 2)) < 1.0
+    assert np.sqrt(np.mean((pred - y[query]) ** 2)) < 1.5
     path = tmp_path / "reg.pkl"
     model.save(path)
-    assert np.array_equal(FinalRegressor.load(path).predict(train.iloc[query]), pred)
+    assert np.array_equal(FinalLinReg.load(path).predict(train.iloc[query]), pred)

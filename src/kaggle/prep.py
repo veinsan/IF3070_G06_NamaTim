@@ -428,6 +428,8 @@ class RegPrep:
       money_nan_x   add missing-indicator x every column built from a money column with NaN in train; 'split'
                     uses separate indicators for rows where every money column with NaN is missing
       nan_x_thr     money_nan_x also covers the thermometer columns of that money column
+      money_cross_x missing-indicator of a money column x every column built from the other money columns (their
+                    thermometer bits too), so the other money columns get their own slopes where one is missing
       gk_x          name prefixes of columns (for example 'age=', 'nilai_pasar*') copied once more for goalkeepers
       money_zero_nan  a zero money value is treated as missing (imputed, with its own NaN indicator)
       nan_both      0/1 indicator for rows missing both nilai_pasar and klausul_pelepasan (own intercept)
@@ -444,7 +446,7 @@ class RegPrep:
                    age_x=(), pca=None, pos_clf="sklearn", pos_C=1.0, pos_tol=1e-6, pos_feats="attrs",
                    thermo=(), thermo_bins=16, money_nan_x=False, nan_x_thr=False, gk_x=(),
                    impute_chain=False, impute_gk=False, thermo_top=(), block_scale=None, money_zero_nan=False,
-                   nan_both=False, thermo_x=(), thermo_x_k=0)
+                   nan_both=False, thermo_x=(), thermo_x_k=0, money_cross_x=False)
 
     def __init__(self, **cfg):
         self.cfg = {**self.DEFAULT, **cfg}
@@ -729,9 +731,20 @@ class RegPrep:
                 # Hastie and Tibshirani, "Varying-coefficient models", JRSS-B 1993
                 e = self.thermo_edges_[a]
                 parts.append((F[a].values[:, None] >= e[None, :]) * Z[b].values[:, None]); names += [f"thr_{a}_{i}*{b}" for i in range(len(e))]
+        if c["money_nan_x"] or c["money_cross_x"]:
+            M0, base = np.hstack(parts), list(names)
+        if c["money_cross_x"]:
+            # where one money column is missing, every column built from the other money columns (thermometer bits
+            # too) gets its own slope: value, wage and clause are collinear (r 0.99), so the fit splits the money
+            # signal between them and a median-filled column would drop its share. Interaction columns inside the one
+            # Linear Regression, nothing is fitted to fill the value (round 7, CONSTRAINT Q-16)
+            for k in [m for m in MONEY if m in self.money_nan_]:
+                miss = X[k].isna().values[:, None]
+                idx = [i for i, nm in enumerate(base) if any(j != k and (nm == j or j in nm.split("*") or nm.startswith(f"thr_{j}_"))
+                                                             for j in MONEY)]
+                parts.append(M0[:, idx] * miss); names += [f"nanx_{k}x{base[i]}" for i in idx]
         if c["money_nan_x"]:
             # separate slopes for imputed money: missing-indicator x every column built from that money column
-            M0, base = np.hstack(parts), list(names)
             for k in self.money_nan_:
                 miss = X[k].isna().values
                 idx = [i for i, nm in enumerate(base) if nm == k or k in nm.split("*")
